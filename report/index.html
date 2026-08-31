@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>월간 DEM · 일반관리비 증감 보고 초안</title>
+<!-- ?v= 는 캐시 무력화용. 라이브러리 파일을 바꾸면 이 숫자도 함께 올릴 것.
+     (2026-07-29: 서식을 못 쓰는 SheetJS 커뮤니티판 → xlsx-js-style 로 교체.
+      .js 는 .htaccess 의 no-cache 대상이 아니어서, 이걸 안 붙이면 팀원 브라우저가
+      옛 라이브러리를 계속 캐시에서 꺼내 써 '엑셀 서식이 안 붙는' 증상이 남는다.) -->
+<script src="xlsx.min.js?v=260729"></script>
+<style>
+  :root{
+    --navy:#0B2C5C; --navy2:#12437f; --red:#D7263D; --blue:#1E6FD9;
+    --ink:#1a2432; --sub:#5b6a7f; --line:#e3e8ef; --bg:#eef2f7; --card:#fff;
+    --up:#D7263D; --down:#1F9D55; --amber:#B26A00; --amber-bg:#fff8e8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+  header{background:linear-gradient(100deg,var(--navy),var(--navy2));color:#fff;padding:16px 26px;display:flex;align-items:center;gap:12px}
+  header .emblem{width:32px;height:32px;border-radius:7px;background:var(--red);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:2px 0 0;font-size:12px;opacity:.8}
+  .wrap{padding:20px 26px;max-width:1080px;margin:0 auto}
+  .fetchbar{background:linear-gradient(100deg,var(--navy),var(--navy2));color:#fff;border-radius:12px;
+    padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .fetchbar b{font-size:14px}
+  .fetchbar select,.fetchbar input{padding:7px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:13px}
+  .fetchbar select option{color:#1a2432}
+  .fetchbar .go{background:var(--red);border:0;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;cursor:pointer}
+  .fetchbar .go:disabled{opacity:.5;cursor:not-allowed}
+  .fb-msg{font-size:12.5px;margin-left:6px}
+  .fb-msg.ok{color:#8fe3b0}.fb-msg.err{color:#ffc2cb}.fb-msg.wait{color:#ffe08a}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .panel h2{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .panel h2 .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .btn{padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:12.5px;color:var(--ink)}
+  .btn:hover{border-color:#c9d6e8;background:#f4f7fb}
+  .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .btn.primary:hover{background:var(--navy2)}
+  .btn.sm{padding:3px 9px;font-size:11.5px;border-radius:6px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;margin-bottom:8px;align-items:flex-start}
+  .row label{width:66px;flex:0 0 66px;font-size:12.5px;color:var(--sub);padding-top:7px}
+  .row input,.row textarea{flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-family:inherit}
+  .row textarea{min-height:44px;resize:vertical;line-height:1.5}
+  /* 참조 칸: 29명이라 길다 — 높이는 두 줄로 눌러 두고 **스크롤·드래그는 살린다**.
+     종전에는 overflow:hidden 으로 스크롤까지 막고 '펼치기' 버튼으로 풀게 했는데,
+     자기가 막은 것을 푸는 버튼이라 의미가 없었다(박해성 지적 2026-08-06). */
+  .row textarea.cclist{height:46px;min-height:46px;overflow-y:auto}
+  .foldbtn{align-self:flex-start;margin-top:5px}
+  #body{border:1px dashed var(--line);border-radius:8px;padding:16px 18px;background:#fff;line-height:1.7;font-size:13.5px;min-height:200px}
+  #body:focus{outline:2px solid #cfe0ff}
+  #body table{border-collapse:collapse;margin:10px 0;width:100%}
+  #body th,#body td{border:1px solid #b9c6d8;padding:5px 8px;font-size:12.5px;text-align:right;white-space:nowrap}
+  #body th{background:#eef3fa;text-align:center}
+  #body td.l,#body th.l{text-align:left}
+  #body td.wrap{white-space:normal}   /* 내역 칸만 줄바꿈 허용 */
+  .hint{font-size:12px;color:var(--sub);margin-top:6px;line-height:1.5}
+  .hint.warn{color:var(--red)}
+  table.det{border-collapse:collapse;width:100%;font-size:12.5px}
+  table.det th,table.det td{border:1px solid var(--line);padding:5px 8px;text-align:right}
+  table.det th{background:#f2f6fb;text-align:center;position:sticky;top:0}
+  table.det td.l,table.det th.l{text-align:left}
+  table.det tr.nomemo td{background:#fff5f5}
+  /* ✅ 담당자 완료 현황 */
+  table.done{border-collapse:collapse;font-size:12.5px;min-width:420px}
+  table.done th,table.done td{border:1px solid var(--line);padding:6px 12px;text-align:center;white-space:nowrap}
+  table.done th{background:#f2f6fb}
+  table.done td.l,table.done th.l{text-align:left;font-weight:700}
+  .dn-yes{color:#0a7d55;font-weight:700}
+  .dn-no{color:var(--sub)}
+  .dn-clear{margin-left:8px;border:1px solid var(--line);background:#fff;border-radius:6px;
+       padding:1px 7px;font-size:11px;color:var(--sub);cursor:pointer;font-family:inherit}
+  .dn-clear:hover{border-color:#f3b6bf;color:var(--up)}
+  .up{color:var(--up)}.down{color:var(--down)}
+  .detwrap{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .tabs{display:inline-flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:4px;margin-bottom:10px}
+  .tab{border:0;background:transparent;padding:6px 14px;border-radius:6px;font-size:12.5px;cursor:pointer;color:var(--sub);font-weight:600}
+  .tab.active{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(11,44,92,.12)}
+  .muted{color:var(--sub)}
+  /* 요약 카드 */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+  .card .ttl{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .card .amt{font-size:21px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .card .dif{font-size:12.5px;font-weight:700;margin-top:2px}
+  .card .spark{margin-top:8px;display:flex;align-items:flex-end;gap:5px;height:30px}
+  .card .spark i{flex:1;border-radius:3px 3px 0 0;background:#c9d6e8;display:block}
+  .card .spark i.now{background:var(--navy)}
+  .card .lbl{display:flex;gap:5px;font-size:10.5px;color:var(--sub);margin-top:3px}
+  .card .lbl span{flex:1;text-align:center}
+  /* 뱃지 */
+  .bdg{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:9px;margin-left:5px;vertical-align:1px}
+  .bdg.base{background:var(--amber-bg);color:var(--amber);border:1px solid #f0dcae}
+  .bdg.ai{background:#eef3ff;color:var(--blue);border:1px solid #cfe0ff}
+  .bdg.no{background:#fff0f0;color:var(--red);border:1px solid #f3cccc}
+  /* AI 패널 */
+  .aibar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .sw{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;
+      border:1px solid var(--line);border-radius:8px;padding:6px 11px;background:#fff}
+  .sw input{margin:0}
+  .sugg{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px;background:#fbfcfe}
+  .sugg.bad{border-color:#f3b6bf;background:#fff8f8}
+  .stywarn{font-size:11px;font-weight:800;color:var(--red);white-space:nowrap;margin-left:4px}
+  .sugg .h{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .sugg .h .act{margin-left:auto}
+  .sugg .t{font-size:13px;line-height:1.55}
+  /* AI 문구가 담당자 소명과 얼마나 다른지 — 회색=같음(접힘), 파랑=다듬음, 진한 파랑=크게 다듬음 */
+  .novel{font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;white-space:nowrap}
+  .novel.same{background:#eef1f5;color:#7b8794}
+  .novel.edit{background:#e7f0fb;color:#1f5fa8}
+  .novel.big,.novel.new{background:#1f5fa8;color:#fff}
+  .sugg .orig{font-size:11.5px;color:var(--sub);margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
+  ul.plain{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+  /* 한 장 요약(PDF) 미리보기 */
+  #ovWrap{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;line-height:0}
+  #ovWrap svg{width:100%;height:auto;display:block}
+  #ovEdit .row label{width:92px;flex:0 0 92px}
+  /* 소명은 한 건이 두 줄을 넘기 쉬워 기본 5줄은 보이게 두고, 입력하면 내용만큼 자동으로 늘린다 */
+  #ovEdit textarea{min-height:118px;font-size:12.5px;line-height:1.62;overflow-y:hidden}
+</style>
+</head>
+<body>
+<script>try{if(!localStorage.getItem('bctRosterMe')){localStorage.setItem('bctRosterMe','m_3')}}catch(e){}</script>
+  <header>
+    <div class="emblem">BCT</div>
+    <div><h1>월간 DEM · 일반관리비 증감 보고 초안</h1>
+      <p>비통상비용(DEM)·일반관리비를 <b>지역 단위</b>로 묶고, 담당자 소명·전월 기저효과·AI 문구 추천을 얹어 보고 이메일·첨부 엑셀 초안을 만듭니다.</p></div>
+  </header>
+
+  <div class="wrap">
+    <div class="fetchbar">
+      <b>📡 기준월</b>
+      <select id="fyYear"></select><span>년</span>
+      <select id="fyMonth"></select><span>월</span>
+      <span style="opacity:.6">|</span>
+      <label style="font-size:12.5px">이상치 기준액
+        <input type="number" id="thr" value="10000" step="1000" style="width:90px"> USD</label>
+      <button class="go" id="genBtn">불러오기 &amp; 초안 생성</button>
+      <span class="fb-msg" id="msg"></span>
+    </div>
+
+    <!-- 담당자 완료 현황 — 자료가 아니라 메모 파일(notes.php)만 읽으므로
+         '불러오기 & 초안 생성' 을 누르지 않아도 보인다(진행상황만 보러 들어오는 경우). -->
+    <div class="panel" id="donePanel">
+      <h2>✅ 담당자 완료 현황 <span class="muted" id="doneMonth" style="font-size:12px;font-weight:400"></span>
+        <span class="act">
+          <span class="fb-msg muted" id="doneMsg" style="margin:0"></span>
+          <button class="btn" id="doneRefresh">↻ 새로고침</button>
+        </span>
+      </h2>
+      <div id="doneBox"></div>
+      <div class="hint" id="doneHint"></div>
+    </div>
+
+    <div id="out" style="display:none">
+
+      <div class="cards" id="cards"></div>
+
+      <div class="panel">
+        <h2>✉️ 이메일 초안
+          <span class="act">
+            <label class="sw" title="본문 표의 '차액' 글자색입니다. 아웃룩에서도 같은 색으로 나갑니다.">차액 색
+              <select id="difColor" style="border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:12px">
+                <option value="black">검정</option>
+                <option value="red">빨강</option>
+                <option value="blue">파랑</option>
+                <option value="auto">자동 (증가 빨강·감소 초록)</option>
+              </select></label>
+            <button class="btn" id="rebuildBtn">본문 다시 생성</button>
+            <button class="btn" id="copyBtn">본문 복사(서식 포함)</button>
+            <button class="btn" id="xlsxBtn">엑셀만 다운로드</button>
+            <button class="btn primary" id="emlBtn">📧 .eml로 내보내기 (본문+첨부)</button>
+          </span>
+        </h2>
+        <div class="row"><label>제목</label><input id="subj"></div>
+        <div class="row"><label>받는사람</label><textarea id="to"></textarea></div>
+        <div class="row"><label>참조</label><textarea id="cc" class="cclist" title="휠로 내려보거나 오른쪽 아래 모퉁이를 끌어 늘려 보세요"></textarea></div>
+        <div class="row"><label>본문</label></div>
+        <div id="body" contenteditable="true"></div>
+        <div class="hint">회색 점선 안이 본문입니다. 바로 고쳐 쓰세요.
+          <b>📧 .eml로 내보내기</b> = 이것만 쓰시면 됩니다 — 받은 파일을 <b>더블클릭</b>하면 아웃룩 초안으로 열립니다(<b>본문·표 서식·수신자 전원·엑셀·PDF 첨부까지</b> 채워짐).
+          <b>본문 복사(서식 포함)</b> = 이미 열어 둔 아웃룩 창에 붙여넣을 때 씁니다.
+          <span class="muted">('✉ Outlook에서 열기' 는 없앴습니다 — mailto 주소 길이 한도 때문에 본문 앞부분이 잘려 나가서, 수신·참조·제목만 채우는 셈이었고 .eml 보다 나은 점이 없었습니다.)</span></div>
+      </div>
+
+      <div class="panel">
+        <h2>📄 한 장 요약 (PDF 첨부용) <span class="muted" style="font-size:12px;font-weight:400">A4 가로 1장 · 이메일에 자동 첨부됩니다</span>
+          <span class="act">
+            <label class="sw"><input type="checkbox" id="pdfAttach" checked> .eml에 첨부</label>
+            <button class="btn" id="pdfBtn">PDF 다운로드</button>
+          </span>
+        </h2>
+        <div id="ovWrap"></div>
+        <div class="hint" id="ovHint"></div>
+        <div id="ovEdit" style="margin-top:12px">
+          <div class="row"><label>DEM 소명</label>
+            <textarea id="ovnDEM" placeholder="한 줄에 소명 한 건"></textarea>
+            <button class="btn sm foldbtn" data-rev="DEM">자동값</button></div>
+          <div class="row"><label>일반관리비 소명</label>
+            <textarea id="ovnGAC" placeholder="한 줄에 소명 한 건"></textarea>
+            <button class="btn sm foldbtn" data-rev="일반관리비">자동값</button></div>
+          <div class="hint"><span id="ovCount"></span><b>한 줄 = 소명 한 건</b>입니다. 고치면 위 PDF에 바로 반영됩니다(이메일 본문·엑셀은 그대로).
+            줄이 길면 자동으로 두 줄로 접히므로, <b>지면상 한 항목당 6줄까지만</b> 실립니다 —
+            중요한 것을 위로 올리거나 짧게 줄여 고르세요. <b>자동값</b>을 누르면 담당자 소명에서 다시 만들어 옵니다.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>🤖 AI 인사이트 &amp; 문구 추천 <span class="muted" style="font-size:12px;font-weight:400">(Sonnet · 월 1회 약 $0.1)</span>
+          <span class="act">
+            <button class="btn primary" id="aiBtn">AI 인사이트 받기</button>
+          </span>
+        </h2>
+        <div class="aibar">
+          <label class="sw"><input type="checkbox" id="aiAll"> <b>AI 초안 일괄 적용</b></label>
+          <span class="fb-msg muted" id="aiMsg" style="margin:0">아직 요청하지 않았습니다. 규칙 기반 초안만으로도 본문은 완성되어 있습니다.</span>
+        </div>
+        <div id="aiOut"></div>
+      </div>
+
+      <div class="panel">
+        <h2>❓ 확인 요청 (소명 없는 이상치)
+          <span class="act"><button class="btn" id="askCopy">목록 복사</button></span>
+        </h2>
+        <div id="askBox"></div>
+      </div>
+
+      <div class="panel">
+        <h2>📄 첨부 미리보기 <span class="muted" style="font-size:12px;font-weight:400">(엑셀에 그대로 들어갑니다 · 항구/대리점 단위)</span>
+          <span class="act">
+            <label class="sw"><input type="checkbox" id="onlyOut"> 이상치만 보기</label>
+            <button class="btn" id="histBtn">이번 달 히스토리에 추가</button>
+          </span>
+        </h2>
+        <div class="tabs" id="detTabs">
+          <button class="tab active" data-t="dem">DEM (포트별)</button>
+          <button class="tab" data-t="gac">일반관리비 (대리점별)</button>
+        </div>
+        <div class="detwrap"><div id="detBox"></div></div>
+        <div class="hint" id="detHint"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="help">
+      <h2>ℹ️ 사용법</h2>
+      <div class="hint">
+        1) 기준월을 고르고 <b>불러오기 &amp; 초안 생성</b>을 누르면, DEM(체선료·체화료)과 일반관리비를 <b>전전월부터 3개월</b> 불러와
+        항구코드를 <b>보고용 지역</b>으로 묶고, 담당자 소명과 <b>전월 기저효과</b>를 붙여 초안을 만듭니다.<br>
+        2) 소명은 각 담당자가 <b>비통상비용·일반관리비 대시보드의 비고 칸</b>에 적어 둔 것을 그대로 가져옵니다(같은 기준월).<br>
+        3) <b>AI 인사이트 받기</b>를 누르면 과거 발송본 문투를 참고한 문구 추천이 나옵니다. 소명이 없는 지역은 문구를 만들지 않고 <b>확인 요청</b>으로 돌립니다.<br>
+        4) 자동 발송은 하지 않습니다 — 초안(본문·첨부 엑셀)만 만들고, 발송은 아웃룩에서 직접 하세요.
+      </div>
+    </div>
+  </div>
+
+<script>
+const $=id=>document.getElementById(id);
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[, ]/g,''));return isNaN(n)?0:n;};
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const COMP_NM={SNKO:'장금',HALK:'흥아'};
+const DEM_CODES=new Set(['43411','43412']);   // 체선료·체화료
+const FE={port:'PORT_CD',code:'EXPN_CD',agent:'AGENT_CD',month:'STL_MONTH',usd:'UAMOUNT'};  // 비통상 필드명
+const AI_MODEL='claude-sonnet-5';
+
+/* ===================================================================
+   매핑 — 항구코드/대리점코드를 "보고서가 쓰는 단위"로 바꾼다.
+   근거: 2026-01~05 실제 발송본(99_etc/비통상비용 이메일). 본문은 지역, 첨부는 코드 그대로.
+   =================================================================== */
+const PORT_REGION={
+  AEJEA:'제밸알리', BDCGP:'방글라데시',
+  CNSHA:'상해', CNTSN:'천진', CNTAO:'청도', CNDLC:'대련', CNWEI:'위해',
+  CNNKG:'난징', CNNGB:'닝보', CNXMN:'샤먼', CNSHK:'심천', CNHUA:'광저우', CNNSA:'광저우',
+  HKHKG:'홍콩', MXZLO:'멕시코', PHMNN:'필리핀', PKKHI:'파키스탄',
+  SGSIN:'싱가폴', TRKMX:'튀르키예',
+  KRPUS:'국내 부산', KRPTK:'국내 평택', KRKAN:'국내 광양'
+};
+// 위에 없으면 앞 2자리 국가코드로 묶는다(보고서도 국가 단위로 부른다)
+const PREFIX_REGION={ID:'인도네시아',IN:'인도',JP:'일본',MY:'말레이시아',RU:'러시아',TH:'태국',VN:'베트남',KR:'국내 그외지역',CN:'중국 그외지역'};
+function regionOf(port){
+  const p=String(port||'').trim().toUpperCase();
+  if(!p) return '(미지정)';
+  if(PORT_REGION[p]) return PORT_REGION[p];
+  return PREFIX_REGION[p.slice(0,2)] || p;
+}
+// 대리점 코드 → 한글명. roster는 중국 9개 지점을 전부 '중국'으로 묶어 구분이 안 되므로 발송본 기준으로 별도 보유.
+const AGENCY_KO={
+  '020':'상해','022':'천진','024':'청도','026':'대련','028':'위해','02N':'난징','03B':'광저우',
+  '03C':'심천','03K':'닝보','061':'싱가폴','073':'인도네시아','101':'베트남','131':'홍콩',
+  '160':'말레이시아','190':'태국','241':'일본','323':'인도','333':'두바이',
+  'C01':'상해','C02':'천진','C03':'청도','C05':'샤먼','C07':'심천','J01':'일본',
+  'S11':'인도네시아','S16':'말레이시아','S18':'싱가폴','S21':'베트남','S22':'태국',
+  'W07':'인도','W33':'두바이'
+};
+// 전월 소명에 이 단어가 있으면 "일회성" → 다음 달 부호 반전 시 기저효과로 본다
+const ONEOFF=['특별상여','정기상여','상여','회계감사','감사비','퇴직금','연차수당','임대료','임차료',
+  '학자금','야유회','전쟁위험','르바란','설연휴','선물구입','이사비','보험료','장기체화','미수취','일괄','조기 수취','건강검진'];
+
+/* 기준월 선택 채우기 — 기본값은 '지난달'(정산이 끝나 보고 대상이 되는 가장 최근 달).
+   예: 7월에 열면 6월, 8월에 열면 7월. (예전에는 2026-05 로 고정돼 있었다) */
+(function initMonths(){
+  const y=$('fyYear'), m=$('fyMonth');
+  const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+  const dy=d.getFullYear(), dm=d.getMonth()+1;
+  for(let yy=dy-2; yy<=dy+1; yy++) y.add(new Option(yy, yy));
+  for(let mm=1; mm<=12; mm++) m.add(new Option(mm, mm));
+  y.value=dy; m.value=dm;
+})();
+function pad(n){return String(n).padStart(2,'0');}
+function shiftM(y,m,d){ const t=(y*12+(m-1))+d; return {y:Math.floor(t/12), m:t%12+1}; }
+function periods(y,m){
+  const p1=shiftM(y,m,-1), p2=shiftM(y,m,-2);
+  const last=new Date(y,m,0).getDate();
+  return { prev2M:`${p2.y}${pad(p2.m)}`, prevM:`${p1.y}${pad(p1.m)}`, curM:`${y}${pad(m)}`,
+           from:`${p2.y}${pad(p2.m)}01`, to:`${y}${pad(m)}${pad(last)}`,
+           label:`${y}년 ${m}월` };
+}
+
+/* ---------- 데이터 취득 (서버 중계기 재사용 · 3개월) ---------- */
+async function fetchDEM(comp,from,to){
+  await new Promise(r=>setTimeout(r,500));
+  const months=[];{let y=+from.slice(0,4),m=+from.slice(4,6);const ey=+to.slice(0,4),em=+to.slice(4,6);
+    while(y<ey||(y===ey&&m<=em)){months.push(`${y}${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++;}if(months.length>12)break;}}
+  const ports = comp==='SNKO' ? ['VNSGN','VNHPH','THBKK','INMAA','TWKHH'] : ['PHMNL','IDJKT','JPTYO','SGSIN'];
+  const agents = comp==='SNKO' ? ['101','190','323','050','061'] : ['S17','S12','S20','C09'];
+  const items=[['43411','DEMURRAGE CHARGE','체선료'],['43412','DETENTION CHARGE','지체료']];
+  const rows=[]; let s = comp==='SNKO' ? 7 : 13;
+  const rnd=()=>{ s=(s*1103515245+12345)%2147483648; return s/2147483648; };
+  for(const mo of months) for(const p of ports) for(const it of items){
+    if(rnd()<0.3) continue;
+    const amt=Math.round((800+rnd()*12000)*(rnd()<0.08?2.6:1)*100)/100;
+    rows.push({PORT_CD:p,EXPN_CD:it[0],ENAME:it[1],KNAME:it[2],AGENT_CD:agents[Math.floor(rnd()*agents.length)],
+      STL_MONTH:mo,UAMOUNT:amt,LOC_CUR:'USD',LOC_AMT:amt,EXPN_GB:''});
+  }
+  return rows.map(x=>({...x,__comp:comp}));
+}
+/* ⚠ GAC 환율 100단위 호가 보정 — **자동 감지 방식** (2026-07-27)
+
+   무슨 문제였나: SVMS GAC 목록의 `USD$` = `FNLAMT ÷ ERATE` 인데, 엔·루피아·동은 환율이
+   100단위로 호가된다(JPY 1.65 = 100엔당). SVMS가 이를 반영하지 않아 일본·인도네시아·베트남
+   세 법인만 정확히 100배로 나왔다. 실측(99_etc/GAC 202604_06.xls, 202605):
+   073 인도네시아 20,873,457 → 208,735(발송본 208,736), 101 베트남 13,823,578 → 138,236(138,236).
+
+   왜 통화 목록이 아니라 환율값으로 판정하나: 전산팀이 GAC 시스템을 바로잡기로 확인(2026-07-27).
+   고쳐지면 ERATE가 165 / 17,853 / 27,304 처럼 정상 값으로 들어온다. 통화 목록으로 무조건
+   100을 나누면 그때부터는 반대로 100배 작아진다. 그래서 **환율이 상식선보다 작을 때만** 보정한다.
+   → 수정 전에도, 수정 후에도 그대로 맞는다. 배포를 다시 할 필요가 없다.
+
+   아래는 "1단위당 환율이라면 최소 이 정도는 된다"는 하한선이다(실제 환율의 1/3 수준으로 여유를 둠). */
+const FX_MIN_PER1={JPY:50, IDR:1000, VND:1000};
+/* 1단위당으로 정상 호가되는 것이 확인된 통화(2026-04~06 원본 실측).
+   여기에도 위에도 없는 통화가 들어오면 100단위 호가일 수 있으므로 상태줄에 알린다 —
+   새 법인·새 통화가 생겼을 때 같은 실수가 조용히 반복되는 것을 막는 안전장치다. */
+const FX_KNOWN_PER1=new Set(['CNY','SGD','HKD','MYR','THB','INR','AED','USD','KRW','EUR','GBP']);
+let GAC_DROPPED=0, GAC_FX_FIXED=0, GAC_FX_UNKNOWN=new Set();   // 걸러낸 행 / 보정한 행 / 처음 보는 통화
+async function fetchGAC(comp,frMonth,toMonth){
+  await new Promise(r=>setTimeout(r,500));
+  const j={rows:(()=>{
+    const months=[];{let y=+String(frMonth).slice(0,4),m=+String(frMonth).slice(4,6);
+      const ey=+String(toMonth).slice(0,4),em=+String(toMonth).slice(4,6);
+      while(y<ey||(y===ey&&m<=em)){months.push(`${y}${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++;}if(months.length>12)break;}}
+    const agents = comp==='SNKO' ? ['101','190','323','050','061'] : ['S17','S12','S20','C09'];
+    const titles=['OFFICE RENT','STAFF SALARY','TELEPHONE & INTERNET','UTILITIES','STATIONERY',
+      'VEHICLE MAINTENANCE','BUSINESS TRAVEL','INSURANCE','IT SERVICE FEE','COURIER & POSTAGE'];
+    const rows=[]; let s = comp==='SNKO' ? 21 : 5;
+    const rnd=()=>{ s=(s*1103515245+12345)%2147483648; return s/2147483648; };
+    for(const mo of months) for(const ag of agents) for(const t of titles){
+      if(rnd()<0.25) continue;
+      const usd=Math.round((300+rnd()*5200)*(rnd()<0.05?2.4:1)*100)/100;
+      rows.push({AGENT:ag,STLMONTH:mo,TITLE:t,SCUR:'USD',ERATE:'1',FNLAMT:usd,USD:usd});
+    }
+    return rows;
+  })()};
+  const pv=(o,ks)=>{for(const k of ks){if(o[k]!=null&&o[k]!=='')return o[k];}return '';};
+  const all=(j.rows||[]).map(x=>{
+    const scur=String(pv(x,['SCUR','S.CUR'])).trim().toUpperCase();
+    const erate=num(pv(x,['ERATE','EX.Rate']));
+    let usd=num(pv(x,['USD','USD$']));
+    const min=FX_MIN_PER1[scur];
+    if(min && usd && erate>0 && erate<min){ usd/=100; GAC_FX_FIXED++; }   // 100단위 호가로 판정된 행만
+    else if(scur && !min && !FX_KNOWN_PER1.has(scur)) GAC_FX_UNKNOWN.add(scur);
+    return {
+      comp, agent:String(pv(x,['AGENT','Agency'])).trim(),
+      month:String(pv(x,['STLMONTH','Month'])).trim(),
+      title:String(pv(x,['TITLE','Title'])).trim(),
+      scur, usd};
+  });
+  // ⚠ 항목명(TITLE)이 없는 행은 소계·합계일 수 있어 그대로 더하면 금액이 부풀려진다.
+  //    GAC 대시보드(gac/index.html)도 같은 필터를 쓴다 — 기준 구현과 맞춘다.
+  const keep=all.filter(x=>x.title&&x.month);
+  GAC_DROPPED+=all.length-keep.length;
+  return keep;
+}
+async function loadNotes(path){
+  try{ const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'load'})});
+    const j=await r.json(); return (j&&j.notes)||{}; }catch(_){ return {}; }
+}
+let AGENCY_NM={};   // roster 보조(코드 미등록분 대비)
+let ROSTER_MEMBERS=[];   // 완료 현황 표의 행 (재직 담당자)
+async function loadRoster(){
+  let r=null;
+  try{ const res=await fetch('../roster.php',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'load'})}); if(res.ok) r=await res.json(); }catch(_){}
+  if(!r){ try{ const res=await fetch('roster.seed.json',{cache:'no-store'}); if(res.ok) r=await res.json(); }catch(_){} }
+  if(!r){ try{ const res=await fetch('../roster.seed.json',{cache:'no-store'}); if(res.ok) r=await res.json(); }catch(_){} }
+  AGENCY_NM={}; if(r&&Array.isArray(r.agencies)) r.agencies.forEach(a=>{ AGENCY_NM[a.code]=a.name||a.region||''; });
+  ROSTER_MEMBERS=(r&&Array.isArray(r.members))?r.members.filter(m=>!m.inactive):[];
+}
+let HISTORY=[];     // 과거 발송본 코퍼스
+async function loadHistory(){
+  HISTORY=[];
+  try{ const r=await fetch('history.php',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'load'})});
+       if(r.ok){ const j=await r.json(); if(Array.isArray(j.months)) HISTORY=j.months; } }catch(_){}
+  if(!HISTORY.length){
+    try{ const r=await fetch('history.json',{cache:'no-store'}); if(r.ok){ const j=await r.json(); HISTORY=j.months||[]; } }catch(_){}
+  }
+}
+const agencyKo=code=>AGENCY_KO[code]||AGENCY_NM[code]||'';
+
+/* =====================================================================
+   ✅ 담당자 완료 현황 (박해성 요청 2026-08-07)
+
+   담당자가 비통상비용·일반관리비 화면에서 '내 담당분 완료'를 누르면 그 툴의 notes.php 에
+   'DONE|<이름>|<기준월>' = '완료 시각' 이 저장된다. 여기서는 두 툴의 notes 를 읽어 표로 세운다.
+   ⚠ 이 표는 **월간 보고에 들어가는 두 항목**만 다룬다. 송금현황(remit-status)처럼 보고와
+     무관한 툴의 완료는 여기 넣지 않는다 — 그 툴 안에서 본다.
+
+   ⚠ 이 표는 '불러오기 & 초안 생성' 과 무관하게 페이지를 열자마자 보인다 —
+     자료(SVMS)가 아니라 메모 파일만 읽으면 되고, 총괄이 진행상황만 보러 들어오는 일이 잦다.
+   ⚠ '해제'는 총괄(고준영)로 접속했을 때만 보인다. 담당자 본인은 자기 화면의 버튼으로 해제한다.
+   ⚠ 인증이 없다(LAN 전용) — 허브에서 고른 '본인'이 곧 신원이다. 기존 '확인 칸 잠금'과 같은 수준.
+   ===================================================================== */
+const DONE_TOOLS=[
+  {key:'exp', label:'비통상비용', path:'../expense/notes.php'},
+  {key:'gac', label:'일반관리비', path:'../gac/notes.php'},
+];
+const DONE_OWNER='고준영';                 // 총괄 — 이 사람에게만 '해제' 버튼이 붙는다
+const doneKey=(name,m)=>'DONE|'+name+'|'+m;
+function doneMe(){ const id=localStorage.getItem('bctRosterMe')||'';
+  const m=ROSTER_MEMBERS.find(x=>x.id===id); return m?m.name:''; }
+function doneMonth(){ return `${$('fyYear').value}${pad(+$('fyMonth').value)}`; }
+let DONE_NOTES={};                         // {툴key: {열쇠: 값}}
+async function saveNoteTo(path,key,text){
+  const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({op:'save',key,text})});
+  const j=await r.json(); if(!j||!j.ok) throw new Error('저장 실패');
+}
+async function loadDone(){
+  const msg=$('doneMsg'); msg.className='fb-msg wait'; msg.textContent='불러오는 중…';
+  if(!ROSTER_MEMBERS.length) await loadRoster();
+  const got=await Promise.all(DONE_TOOLS.map(t=>loadNotes(t.path)));
+  DONE_NOTES={}; DONE_TOOLS.forEach((t,i)=>{ DONE_NOTES[t.key]=got[i]||{}; });
+  msg.className='fb-msg'; msg.textContent='';
+  renderDonePanel();
+}
+function renderDonePanel(){
+  const m=doneMonth(), me=doneMe(), isOwner=(me===DONE_OWNER);
+  $('doneMonth').textContent=`(${$('fyYear').value}년 ${+$('fyMonth').value}월 기준)`;
+  if(!ROSTER_MEMBERS.length){
+    $('doneBox').innerHTML='<div class="muted" style="font-size:12.5px">분장표(roster)를 읽지 못했습니다 — 서버에 올린 뒤 보시면 담당자 목록이 나옵니다.</div>';
+    $('doneHint').textContent=''; return;
+  }
+  let nDone=0, nCell=0;
+  const rows=ROSTER_MEMBERS.map(mem=>{
+    const tds=DONE_TOOLS.map(t=>{
+      const at=(DONE_NOTES[t.key]||{})[doneKey(mem.name,m)];
+      nCell++; if(at) nDone++;
+      if(!at) return `<td class="dn-no">○ —</td>`;
+      const clr=isOwner?`<button class="dn-clear" data-tool="${t.key}" data-name="${esc(mem.name)}" title="이 완료 표시를 풀어 재요청합니다">해제</button>`:'';
+      return `<td><span class="dn-yes">● ${esc(String(at).slice(5))}</span>${clr}</td>`;
+    }).join('');
+    return `<tr><td class="l">${esc(mem.name)}</td>${tds}</tr>`;
+  }).join('');
+  $('doneBox').innerHTML=`<table class="done">
+    <thead><tr><th class="l">담당자</th>${DONE_TOOLS.map(t=>`<th>${t.label}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  $('doneHint').innerHTML=`● = 담당자가 그 달 담당분을 <b>완료로 표시</b>한 것입니다(시각은 누른 사람 PC 시계 기준). `
+    +`담당자가 그 뒤 비고나 확인 체크를 고치면 완료는 <b>자동으로 풀립니다</b>. `
+    +`현재 <b>${nDone}/${nCell}</b> 칸 완료.`
+    +(isOwner?` 각 칸의 <b>해제</b>로 재요청할 수 있습니다.`:` (해제는 총괄 ${DONE_OWNER} 부장만 할 수 있습니다.)`);
+}
+$('doneBox').addEventListener('click',async e=>{
+  const b=e.target.closest('.dn-clear'); if(!b) return;
+  const t=DONE_TOOLS.find(x=>x.key===b.dataset.tool); if(!t) return;
+  const name=b.dataset.name, m=doneMonth();
+  if(!confirm(`${name} 님의 ${$('fyMonth').value}월 ${t.label} '완료' 표시를 해제할까요?\n(해당 담당자 화면에서도 미완료로 바뀝니다.)`)) return;
+  b.disabled=true;
+  try{ await saveNoteTo(t.path, doneKey(name,m), ''); delete (DONE_NOTES[t.key]||{})[doneKey(name,m)]; renderDonePanel(); }
+  catch(_){ b.disabled=false; alert('해제하지 못했습니다. 서버(notes.php)에 닿지 않는 상태일 수 있습니다.'); }
+});
+$('doneRefresh').onclick=loadDone;
+['fyYear','fyMonth'].forEach(id=>$(id).addEventListener('change',renderDonePanel));
+loadDone();
+
+/* 한 대리점(또는 포트)의 여러 항목 메모를 이어 붙인다.
+   ⚠담당자가 급여·일반제수수료처럼 **여러 항목 칸에 같은 문장**을 적어 두는 일이 흔해서
+   그냥 이어 붙이면 같은 말이 두 번 나온다(2026-06 인도 건에서 실제 발생). 중복은 지운다. */
+function joinMemos(arr){
+  const seen=new Set(), out=[];
+  for(const t of arr){
+    const s=String(t==null?'':t).trim(); if(!s) continue;
+    const k=s.replace(/\s+/g,'');                 // 공백 차이만 있는 중복도 같은 것으로 본다
+    if(seen.has(k)) continue;
+    seen.add(k); out.push(s);
+  }
+  return out.join(' / ');
+}
+
+/* ===================================================================
+   모델 조립 (순수 함수 — 주입 데이터로 로컬 검증 가능)
+   =================================================================== */
+function buildModel(demRows, gacRows, expNotes, gacNotes, p, thr){
+  const {prev2M,prevM,curM}=p;
+  const bucket=(o,mo,amt)=>{ if(mo===curM)o.cur+=amt; else if(mo===prevM)o.prev+=amt; else if(mo===prev2M)o.prev2+=amt; };
+
+  /* --- DEM : 포트별(첨부용) --- */
+  const demMap=new Map();
+  for(const r of demRows){
+    const code=String(r[FE.code]||'').trim(); if(!DEM_CODES.has(code)) continue;
+    const comp=r.__comp||''; const port=String(r[FE.port]||'').trim()||'(미지정)';
+    const mo=String(r[FE.month]||'').trim(); const amt=num(r[FE.usd]);
+    const k=comp+'|'+port; let o=demMap.get(k);
+    if(!o){o={comp,port,region:regionOf(port),prev2:0,prev:0,cur:0};demMap.set(k,o);}
+    bucket(o,mo,amt);
+  }
+  const dem=[...demMap.values()].map(o=>{
+    const memo=joinMemos([...DEM_CODES].map(c=>expNotes[`${o.comp}|${o.port}|${c}|${curM}`]));
+    return {...o,diff:o.cur-o.prev,memo};
+  }).filter(o=>o.prev||o.cur||o.prev2);
+
+  /* --- 일반관리비 : 대리점별(첨부용) --- */
+  const gacMap=new Map();
+  for(const r of gacRows){
+    const comp=r.comp||''; const agent=r.agent||''; if(!agent) continue;
+    const k=comp+'|'+agent; let o=gacMap.get(k);
+    if(!o){o={comp,agent,region:agencyKo(agent)||agent,prev2:0,prev:0,cur:0};gacMap.set(k,o);}
+    bucket(o,r.month,r.usd);
+  }
+  const gac=[...gacMap.values()].map(o=>{
+    const pref=`${o.comp}|${o.agent}|`, suf=`|${curM}`;
+    const memo=joinMemos(Object.keys(gacNotes).filter(k=>k.startsWith(pref)&&k.endsWith(suf)).map(k=>gacNotes[k]));
+    return {...o,name:agencyKo(o.agent),diff:o.cur-o.prev,memo};
+  }).filter(o=>o.prev||o.cur||o.prev2);
+
+  /* --- 지역 롤업 (본문 보고 단위) --- */
+  const roll=(rows)=>{
+    const m=new Map();
+    for(const o of rows){
+      const k=o.comp+'|'+o.region; let g=m.get(k);
+      if(!g){g={comp:o.comp,region:o.region,prev2:0,prev:0,cur:0,memos:[],children:[]};m.set(k,g);}
+      g.prev2+=o.prev2; g.prev+=o.prev; g.cur+=o.cur;
+      if(o.memo) g.memos.push(o.memo);
+      g.children.push(o);
+    }
+    return [...m.values()].map(g=>({...g,diff:g.cur-g.prev,memo:[...new Set(g.memos)].join(' / ')}));
+  };
+  const demR=roll(dem), gacR=roll(gac);
+  [['DEM',demR],['일반관리비',gacR]].forEach(([item,list])=>list.forEach(g=>{ g.item=item; g.base=baseEffect(item,g,prevM,thr); }));
+
+  return {dem:sortRows(dem,'port'), gac:sortRows(gac,'agent'),
+          demR:sortRows(demR,'region'), gacR:sortRows(gacR,'region'),
+          p, thr};
+}
+function sortRows(rows,key){
+  const ord=c=>c==='SNKO'?0:c==='HALK'?1:2;
+  return rows.sort((a,b)=>ord(a.comp)-ord(b.comp) || (a[key]<b[key]?-1:a[key]>b[key]?1:0));
+}
+
+/* ---------- 기저효과: 전월 일회성 요인이 사라져 생긴 증감인가 ----------
+   과잉 판정을 막기 위해 세 가지를 모두 만족해야 인정한다.
+     ① 전월 변동 자체가 기준액 이상이었다 (작은 흔들림은 대상 아님)
+     ② 이번 달 부호가 반대다
+     ③ 되돌린 폭이 전월 변동의 0.5~2배다 (절반도 못 되돌렸거나, 훨씬 큰 새 변동이면 별개 사건) */
+function baseEffect(item,g,prevM,thr){
+  const prevDiff=g.prev-g.prev2, ad=Math.abs(g.diff), ap=Math.abs(prevDiff);
+  const reverted = ap>=thr && Math.sign(g.diff)!==Math.sign(prevDiff) && ad>=ap*0.5 && ad<=ap*2;
+  if(!reverted) return null;
+  // 전월 발송본에서 같은 지역의 원인 문구를 찾아 "무엇이" 사라졌는지 붙인다
+  const cause=causeFromHistory(item,g.comp,g.region,prevM);
+  return {cause, text: cause ? `전월 ${cause} 영향` : '전월 일시 요인의 반동'};
+}
+function causeFromHistory(item,comp,region,month){
+  const mo=HISTORY.find(h=>h.month===month); if(!mo) return '';
+  const row=(mo.rows||[]).find(r=>r.item===item&&r.comp===comp); if(!row) return '';
+  const hit=(row.items||[]).find(it=>it.region&&(it.region===region||region.indexOf(it.region)===0||it.region.indexOf(region)===0));
+  if(!hit) return '';
+  let t=String(hit.text||'').replace(/\([^()]*만불\)\s*$/,'').trim();
+  if(hit.region) t=t.slice(hit.region.length).trim();
+  t=t.replace(/\s*영향$/,'').replace(/^전월\s*/,'').trim();
+  if(!t) return '';
+  return ONEOFF.some(k=>t.indexOf(k)>=0) ? t : '';
+}
+
+/* ---------- 이상치 / 표기 ---------- */
+const isOutlier=(o,thr)=>Math.abs(o.diff)>=thr || !!o.memo;
+const man=v=>{ const s=v>=0?'+':'-'; return s+(Math.abs(v)/10000).toFixed(1)+'만불'; };
+const won=v=>Math.round(v).toLocaleString();
+const joinKo=a=>a.length<=1?(a[0]||''):a.slice(0,-1).join(', ')+' 및 '+a[a.length-1];
+/* '국내 그외지역 지역의' 같은 겹말을 막는다 */
+const regionPhrase=a=>joinKo(a)+(/지역$/.test(a[a.length-1]||'')?'의':' 지역의');
+
+/* ===================================================================
+   요약 문장 규칙 — 고준영 부장 발송본 5개월(2026-01~05) 실측에서 뽑은 것
+   근거: 99_etc/비통상비용 이메일/비통상비용 보고 내용 기록.xlsx 를 본문/표내역/각주로 갈라 계량
+
+     본문 요약문 27건 : 금액 표현 0회 · 인명/직함 0회 · 평균 59자 · 지역 평균 3.9개
+     표 '내역' 20건   : 금액 162회(항상 괄호) · 인명/직함 0회 · 평균 237자 · 소명 평균 8건
+     환율/환차/환산   : 5개월 전체 0회  ← 참조용 월평균이라 사유가 되지 못함
+
+   즉 "무엇을 빼는가"는 취향이 아니라 셀 수 있는 관습이다. 그래서 ①AI 프롬프트에 제약으로 넣고
+   ②담당자 메모를 그대로 옮기지 않도록 걸러내고 ③지켜졌는지 기계로 검사한다.
+
+   ⚠자동으로 지우는 것은 '실제 발송본에 100% 없는 것' 두 가지뿐이다 — 인명·직함, 그리고 메모 안의
+   원문 금액(시스템이 정확한 만불 금액을 따로 붙이므로 중복이자 단위 혼선). 나머지(내부 사정·장황함)는
+   뜻이 사라질 수 있어 지우지 않고 '확인 필요'로 표시만 한다. 판단은 사람이 한다.
+   =================================================================== */
+/* 인명 지우기의 함정 세 가지 — 전부 실제로 밟아본 것들이다:
+     ① '대리점'(대리+점)·'신입사원'(신입+사원) 처럼 직함이 다른 낱말의 일부일 때 → 뒤에 한글이 오면 제외
+     ② '현지직원 정기상여' 처럼 역할어가 낱말 안에 있을 때 → 앞에 한글이 오면 제외
+        (안 막으면 '직원'+'정기상'을 이름으로 보고 "현지직원여 지급" 이 된다)
+     ③ '주재원 자녀' 처럼 뒤 낱말이 이름이 아닐 때 → 성씨로 시작할 때만 이름으로 본다
+   그래서 성씨 목록을 요구하고, 앞뒤 한글 경계를 모두 막는다. */
+const SURNAME='김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허남심노하곽성차주우구민유진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용';
+const ROLE='주재원|담당자|직원|법인장';
+const STYLE={
+  nameParen:new RegExp(`(?<![가-힣])(${ROLE})\\s*[(（]\\s*[${SURNAME}][가-힣]{1,2}\\s*[)）]`,'g'),
+  nameTitle:new RegExp(`(?<![가-힣])[${SURNAME}][가-힣]{1,2}\\s?(?:부장|차장|과장|대리|주임|사원|팀장|이사|법인장)(?![가-힣])`,'g'),
+  /* ④ 괄호도 직함도 없는 맨 이름("주재원 김동현")은 일부러 다루지 않는다.
+        발송본 286문장에 돌려보니 "주재원 임대료"(임=성씨)를 이름으로 잡아 멀쩡한 낱말을 지웠고,
+        정작 그 형태는 실제 메모에 나온 적이 없다(관측된 건 괄호형·직함형 둘뿐).
+        모양만으로 이름과 낱말을 가를 수 없으므로 규칙을 넣지 않는 편이 안전하다. */
+  notName:new Set(['신입사원','평사원','정사원','계약사원','회사원','임직원','종업원','현지직원',
+                   '전주재원','신규주임','담당대리','총판대리','선박대리']),
+  // 메모 안의 원문 금액 — 시스템이 붙이는 (n만불) 과 중복되고 단위가 섞인다
+  //  괄호로 감싼 형태는 괄호까지, 맨 금액은 금액만 지운다. 양옆 공백은 먹지 않는다
+  //  (먹으면 "수당 USD47,584 반영" → "수당반영" 처럼 띄어쓰기가 붙어버린다)
+  rawMoney:/\(\s*(?:USD|US\$|\$)\s?[\d,]+(?:\.\d+)?\s*\)|(?:USD|US\$|\$)\s?[\d,]+(?:\.\d+)?/g,
+  // 본문(총평)에 있으면 안 되는 것
+  anyMoney:/[\d,]+(?:\.\d+)?\s*만불|\(?\s*(?:USD|US\$|\$)\s?[\d,]+/,
+  fxWord:/환율|환차|환산|평가손|평가익/,
+};
+// 담당자 메모 → 보고서에 실을 수 있는 문구로 (인명·원문금액 제거, 공백 정리)
+function sanitizeCause(s){
+  if(!s) return '';
+  return String(s)
+    .replace(STYLE.nameParen,'$1')                             // "주재원(김동현)" → "주재원"
+    .replace(STYLE.nameTitle,(m)=>STYLE.notName.has(m)?m:'')   // 합성어는 건드리지 않는다
+    // (맨 이름 "주재원 김동현" 형태는 STYLE 주석 ④ 참고 — 오탐이 커서 규칙을 두지 않는다)
+    .replace(STYLE.rawMoney,'')
+    .replace(/\(\s*\)/g,'')
+    .replace(/\s{2,}/g,' ')
+    .replace(/\s+([,.)])/g,'$1')
+    .replace(/^[\s,·/]+|[\s,·/]+$/g,'')
+    .trim();
+}
+const REGION_WORDS=['국내','부산','평택','인천','상해','천진','청도','심천','대련','남경','일본','인도네시아',
+  '인도','베트남','말레이시아','태국','싱가폴','홍콩','두바이','제밸알리','멕시코','러시아','파키스탄',
+  '방글라데시','미얀마','캄보디아','필리핀','대만','중국','아랍','사우디'];
+// 총평(본문) 이 발송본 관습을 지켰는지 — 어기면 화면에 표시만 하고 막지는 않는다
+function styleViolations(text,kind){
+  const v=[]; const t=String(text||'');
+  if(!t) return v;
+  // 금액: 본문(총평)은 어떤 형태든 금지. 표 '내역'은 (n만불)이 관습이므로 원문통화($·USD)만 문제 삼는다
+  if(kind==='lead' ? STYLE.anyMoney.test(t) : (t.match(STYLE.rawMoney)||[]).length) v.push('금액');
+  // ⚠/g 정규식에 .test() 를 쓰면 lastIndex 때문에 호출마다 결과가 달라진다 — match() 로만 판정한다
+  if((t.match(STYLE.nameParen)||[]).length ||
+     (t.match(STYLE.nameTitle)||[]).some(m=>!STYLE.notName.has(m))) v.push('인명');
+  if(STYLE.fxWord.test(t)) v.push('환율사유');
+  if(kind==='lead'){
+    const n=REGION_WORDS.filter(r=>t.includes(r)).length;
+    if(n>6) v.push(`지역 ${n}개`);          // 발송본 최대 7개, 평균 3.9개
+    if(t.length>140) v.push(`${t.length}자`); // 발송본 평균 59자
+  }
+  return v;
+}
+
+/* ---------- 요약(회사×항목) + 총평 문장 ---------- */
+function regionsOf(model,item,comp){
+  return (item==='DEM'?model.demR:model.gacR).filter(o=>o.comp===comp);
+}
+function summarize(model){
+  const rows=[];
+  for(const [item,src] of [['DEM',model.demR],['일반관리비',model.gacR]]){
+    for(const comp of ['SNKO','HALK']){
+      const list=src.filter(o=>o.comp===comp);
+      const prev=list.reduce((s,o)=>s+o.prev,0), cur=list.reduce((s,o)=>s+o.cur,0);
+      const prev2=list.reduce((s,o)=>s+o.prev2,0);
+      const outs=list.filter(o=>isOutlier(o,model.thr)).sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
+      rows.push({item,comp,prev2,prev,cur,diff:cur-prev,outs,
+                 naeyeok:outs.map(o=>itemText(item,comp,o)).join(', ')});
+    }
+  }
+  return rows;
+}
+/* 지역 한 건의 내역 문구: AI 적용본 > 담당자 소명 > (히스토리로 원인이 확인된) 기저효과 > 지역명만
+   원인을 모르는 '일시 요인의 반동'은 본문에 쓰지 않는다 — 추정을 보고서 문장으로 내보내지 않기 위함.
+   그런 건은 화면 뱃지와 '확인 요청' 목록에만 남는다. */
+function itemText(item,comp,o){
+  const key=`${item}|${comp}|${o.region}`;
+  if(AI_APPLIED.items[key]) return `${sanitizeCause(AI_APPLIED.items[key])}(${man(o.diff)})`;
+  // 담당자 메모는 그대로 옮기지 않는다 — 인명·원문금액은 발송본에 0회 (위 STYLE 주석 참고)
+  const cause=sanitizeCause(o.memo || (o.base&&o.base.cause ? o.base.text : ''));
+  return cause ? `${o.region} ${cause}(${man(o.diff)})` : `${o.region}(${man(o.diff)})`;
+}
+/* 총평: "A·B 지역은 감소하였지만 C·D 지역이 크게 증가하면서 전월 대비 증가하였습니다" */
+function leadText(model,item,comp){
+  const key=`${item}|${comp}`;
+  if(AI_APPLIED.leads[key]) return AI_APPLIED.leads[key];
+  const s=summarize(model).find(r=>r.item===item&&r.comp===comp);
+  if(!s) return '';
+  const noun=item==='DEM'?'수취액':'발생 비용';
+  const tot=s.diff, thr=model.thr;
+  const dir=tot>=0?'증가':'감소', opp=tot>=0?'감소':'증가';
+  const big=s.outs.filter(o=>Math.abs(o.diff)>=thr);
+  const ups=big.filter(o=>o.diff>0).slice(0,3).map(o=>o.region);
+  const dns=big.filter(o=>o.diff<0).slice(0,3).map(o=>o.region);
+  const main=tot>=0?ups:dns, other=tot>=0?dns:ups;
+  // 문구는 실제 발송본 문형을 따른다 — 총액은 바로 아래 표에 있으므로 문장에 넣지 않는다
+  if(main.length&&other.length)
+    return `${regionPhrase(other)} ${noun}은 ${opp}하였지만, ${regionPhrase(main)} ${noun}이 크게 ${dir}하면서 전월 대비 ${dir}하였습니다.`;
+  if(main.length)
+    return `${joinKo(main)} 등 지역의 ${noun} ${dir} 영향으로 전월 대비 ${dir}하였습니다.`;
+  return `특이 지역 없이 전월 대비 ${dir}하였습니다.`;
+}
+/* 소명도 기저효과도 없는 큰 증감 = 담당자에게 물어야 할 건 */
+function askList(model){
+  const out=[];
+  for(const [item,src] of [['DEM',model.demR],['일반관리비',model.gacR]]){
+    for(const o of src){
+      if(Math.abs(o.diff)<model.thr) continue;
+      if(o.memo) continue;                       // 담당자 소명이 있으면 물을 것 없음
+      if(o.base&&o.base.cause) continue;         // 전월 발송본에서 원인이 확인된 기저효과도 제외
+      out.push({item,comp:o.comp,region:o.region,diff:o.diff,
+        hint:(o.base?o.base.text:''),        // 숫자로만 추정한 기저효과 — 참고용 힌트
+        ask:`${COMP_NM[o.comp]} ${item} ${o.region} 전월 대비 ${man(o.diff)} ${o.diff>=0?'증가':'감소'} — 원인 확인 요청`});
+    }
+  }
+  return out.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
+}
+
+/* ===================================================================
+   렌더
+   =================================================================== */
+let MODEL=null, PERIOD=null, detTab='dem';
+let AI=null;                                   // AI 원본 응답
+let AI_APPLIED={leads:{},items:{}};            // 실제 본문에 반영된 것
+
+function renderAll(){
+  renderCards(); renderDraft(); renderAI(); renderAsk(); renderDet();
+}
+function renderCards(){
+  const sum=summarize(MODEL);
+  $('cards').innerHTML=sum.map(r=>{
+    // 절대값으로 그리면 세 달이 다 비슷해 보인다 → 최소~최대 구간으로 정규화해 차이를 드러낸다
+    const v=[r.prev2,r.prev,r.cur], lo=Math.min(...v), hi=Math.max(...v), span=(hi-lo)||1;
+    const bars=v.map((x,i)=>`<i class="${i===2?'now':''}" style="height:${Math.round(7+(x-lo)/span*23)}px" title="${won(x)}"></i>`).join('');
+    return `<div class="card">
+      <div class="ttl">${r.item} · <b>${COMP_NM[r.comp]}</b></div>
+      <div class="amt">${won(r.cur)}</div>
+      <div class="dif ${r.diff>=0?'up':'down'}">${r.diff>=0?'▲':'▼'} ${won(Math.abs(r.diff))} (${man(r.diff)})</div>
+      <div class="spark">${bars}</div>
+      <div class="lbl"><span>${MODEL.p.prev2M.slice(4)}월</span><span>${MODEL.p.prevM.slice(4)}월</span><span>${MODEL.p.curM.slice(4)}월</span></div>
+    </div>`;
+  }).join('');
+}
+/* ---------- 본문 표 '차액' 글자색 ----------
+   자동(증가 빨강·감소 초록)은 화면에서는 읽기 편하지만 발송본에서는 색이 뜻을 갖게 되어
+   받는 사람이 해석을 해야 한다. 그래서 기본은 검정이고, 필요하면 골라 쓴다(박해성 2026-08-06).
+   고른 값은 이 브라우저에 기억해 둔다. */
+const DIF_COLORS={black:'#000000', red:'#C00000', blue:'#0B5FA5'};
+let DIF_MODE=(()=>{ try{ return localStorage.getItem('bct_report_difcolor')||'black'; }catch(_){ return 'black'; } })();
+function difColorOf(diff){
+  if(DIF_MODE==='auto') return diff>=0 ? '#D7263D' : '#1F9D55';
+  return DIF_COLORS[DIF_MODE]||'#000000';
+}
+(function wireDifColor(){
+  const s=document.getElementById('difColor'); if(!s) return;
+  s.value=DIF_MODE;
+  s.onchange=()=>{ DIF_MODE=s.value;
+    try{ localStorage.setItem('bct_report_difcolor',DIF_MODE); }catch(_){}
+    if(MODEL) renderDraft(); };
+})();
+
+function renderDraft(){
+  const p=PERIOD, y=p.curM.slice(0,4), mm=+p.curM.slice(4);
+  $('subj').value=`${y}년 ${mm}월 장금 및 흥아 DEM & 일반관리비 증감 현황 보고`;
+  if(!$('to').value){
+    $('to').value='임원A <exec.a@example.com>; 임원B <exec.b@example.com>; 임원C <exec.c@example.com>';
+    $('cc').value='관련부서A <dept.a@example.com>; 관련부서B <dept.b@example.com>; 심사팀AR <ar.team@example.com>';
+  }
+  const sum=summarize(MODEL);
+  /* ⚠ 표 서식은 **글자에 직접(인라인)** 박는다 — 클래스로 걸면 아웃룩에서 전부 사라진다.
+     2026-08-06 실측: .eml 본문에 CSS 를 안 넣어 테두리·머리 배경·글꼴·차액 색이 모두 날아가고,
+     차액 칸에 너비가 없어 '−' 와 '250,330' 이 두 줄로 쪼개졌다(아웃룩 기본 굴림 12로 떨어짐).
+     화면 CSS(#body …)는 그대로 두고, 인라인을 함께 넣어 화면·복사·.eml 이 같아지게 한다. */
+  const TS={
+    tbl:"border-collapse:collapse;margin:10px 0;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12.5px",
+    th :"border:1px solid #b9c6d8;background:#eef3fa;padding:5px 8px;text-align:center;white-space:nowrap;font-weight:700",
+    td :"border:1px solid #b9c6d8;padding:5px 8px;text-align:right;white-space:nowrap",
+    tdL:"border:1px solid #b9c6d8;padding:5px 8px;text-align:left;white-space:nowrap",
+    tdW:"border:1px solid #b9c6d8;padding:5px 8px;text-align:left;white-space:normal",   // 내역만 줄바꿈
+  };
+  const dc=difColorOf;                                   // 차액 글자색 (선택값)
+  const tblRows=sum.map(r=>`<tr>
+    <td class="l" style="${TS.tdL}">${r.item}</td><td class="l" style="${TS.tdL}">${COMP_NM[r.comp]}</td>
+    <td class="num" style="${TS.td}">${won(r.prev)}</td><td class="num" style="${TS.td}">${won(r.cur)}</td>
+    <td class="num ${r.diff>=0?'up':'down'}" style="${TS.td};color:${dc(r.diff)};font-weight:700">${won(r.diff)}</td>
+    <td class="l wrap" style="${TS.tdW}">${esc(r.naeyeok)}</td></tr>`).join('');
+  $('body').innerHTML=
+`<div>수신 : 수신자제위</div><div>발신 : 심사팀</div><br>
+<div>1. 업무에 노고가 많으십니다. 오늘도 행복한 하루 보내십시요.</div>
+<div>2. ${y}년 ${mm}월 장금 및 흥아의 DEM와 일반관리비 증감 내역을 다음과 같이 보고드리오니, 업무에 참고하시기 바랍니다.</div><br>
+<div>&nbsp;&nbsp;1) DEM 현황</div>
+<div>&nbsp;&nbsp;&nbsp;&nbsp;(1) 장금 : ${esc(leadText(MODEL,'DEM','SNKO'))}</div>
+<div>&nbsp;&nbsp;&nbsp;&nbsp;(2) 흥아 : ${esc(leadText(MODEL,'DEM','HALK'))}</div>
+<div>&nbsp;&nbsp;2) 일반관리비</div>
+<div>&nbsp;&nbsp;&nbsp;&nbsp;(1) 장금 : ${esc(leadText(MODEL,'일반관리비','SNKO'))}</div>
+<div>&nbsp;&nbsp;&nbsp;&nbsp;(2) 흥아 : ${esc(leadText(MODEL,'일반관리비','HALK'))}</div>
+<div>&nbsp;&nbsp;3) 현황 (포트별 자료는 첨부파일 참고요망 · 단위: US$)</div>
+<table style="${TS.tbl}"><thead><tr>
+  <th class="l" style="${TS.th}">항목</th><th class="l" style="${TS.th}">회사</th>
+  <th style="${TS.th}">${p.prevM}</th><th style="${TS.th}">${p.curM}</th>
+  <th style="${TS.th}">차액</th><th class="l" style="${TS.th}">내역</th>
+</tr></thead><tbody>${tblRows}</tbody></table>
+<br><div>감사합니다.</div>
+<div>---------------------------------</div>
+<div>고준영 배상</div><div>장금상선 주식회사/ 심사팀</div>
+<div>Tel : 02-0000-0000</div><div>E-mail : bct@example.com</div>`;
+  renderOnePager();   // 한 장 요약도 같은 데이터로 다시 그린다(AI 문구 반영 포함)
+}
+function renderAsk(){
+  const list=askList(MODEL);
+  if(!list.length){ $('askBox').innerHTML=`<div class="hint">기준액 이상 증감 중 소명이 비어 있는 건이 없습니다.</div>`; return; }
+  $('askBox').innerHTML=`<div class="hint">아래는 <b>소명이 비어 있는</b> 이상치입니다. 담당자에게 확인 요청하거나, 대시보드 비고 칸에 채우면 다음 생성부터 본문에 반영됩니다.</div>
+    <ul class="plain">${list.map(a=>{
+      const q=(AI&&AI.questions||[]).find(x=>x&&x.region===a.region&&x.item===a.item&&x.comp===a.comp);
+      return `<li>${esc(a.ask)}`
+        +(a.hint?` <span class="bdg base">${esc(a.hint)}으로 보임</span>`:'')
+        +(q?` <span class="bdg ai">AI</span> <span class="muted">${esc(q.ask)}</span>`:'')+`</li>`;
+    }).join('')}</ul>`;
+}
+function renderDet(){
+  const m=MODEL, p=PERIOD, thr=m.thr, only=$('onlyOut').checked;
+  const flag=o=>(!o.memo && Math.abs(o.diff)>=thr);
+  if(detTab==='dem'){
+    const rows=m.dem.filter(o=>!only||isOutlier(o,thr)).map(o=>`<tr class="${flag(o)?'nomemo':''}">
+      <td class="l">${COMP_NM[o.comp]}</td><td class="l">${esc(o.port)}</td><td class="l">${esc(o.region)}</td>
+      <td>${won(o.prev)}</td><td>${won(o.cur)}</td>
+      <td class="${o.diff>=0?'up':'down'}">${won(o.diff)}</td>
+      <td>${isOutlier(o,thr)?'C':''}</td><td class="l">${esc(o.memo)}</td></tr>`).join('');
+    $('detBox').innerHTML=`<table class="det"><thead><tr><th class="l">회사</th><th class="l">PORT</th><th class="l">지역</th><th>${p.prevM}</th><th>${p.curM}</th><th>차액</th><th>확인</th><th class="l">내역(소명)</th></tr></thead><tbody>${rows}</tbody></table>`;
+    $('detHint').innerHTML=`DEM ${m.dem.length}개 포트 → <b>${m.demR.length}개 지역</b> · 이상치(확인 C) ${m.dem.filter(o=>isOutlier(o,thr)).length}개. <span style="background:#fff5f5">분홍</span> = 기준액 이상인데 소명이 비어 있음. 엑셀 첨부는 지금처럼 PORT 단위로 나갑니다.`;
+  }else{
+    const rows=m.gac.filter(o=>!only||isOutlier(o,thr)).map(o=>`<tr class="${flag(o)?'nomemo':''}">
+      <td class="l">${COMP_NM[o.comp]}</td><td class="l">${esc(o.agent)}</td><td class="l">${esc(o.name)}</td>
+      <td>${won(o.prev)}</td><td>${won(o.cur)}</td>
+      <td class="${o.diff>=0?'up':'down'}">${won(o.diff)}</td>
+      <td>${isOutlier(o,thr)?'C':''}</td><td class="l">${esc(o.memo)}</td></tr>`).join('');
+    $('detBox').innerHTML=`<table class="det"><thead><tr><th class="l">회사</th><th class="l">대리점</th><th class="l">지역</th><th>${p.prevM}</th><th>${p.curM}</th><th>차액</th><th>확인</th><th class="l">내역(소명)</th></tr></thead><tbody>${rows}</tbody></table>`;
+    $('detHint').innerHTML=`일반관리비 ${m.gac.length}개 대리점 · 이상치(확인 C) ${m.gac.filter(o=>isOutlier(o,thr)).length}개. <span style="background:#fff5f5">분홍</span> = 기준액 이상인데 소명이 비어 있음.`;
+  }
+}
+$('detTabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b)return;
+  detTab=b.dataset.t; $('detTabs').querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b)); renderDet(); });
+$('onlyOut').onchange=()=>renderDet();
+/* (참조 칸 '펼치기/접기' 버튼은 없앴다 — .row textarea.cclist 주석 참고) */
+$('rebuildBtn').onclick=()=>{ if(MODEL) renderDraft(); };
+
+/* ===================================================================
+   한 장 요약 (A4 가로) — SVG로 직접 그린 뒤 PDF로 굽는다.
+   왜 SVG인가: 외부 차트 라이브러리 0, 한글 폰트 임베딩 문제 0,
+   브라우저 내장 기능(canvas)만으로 PDF까지 만들 수 있어 .eml 자동 첨부가 된다.
+   색: 장금 #1E6FD9 / 흥아 #EB6834 — 색각이상 검증 통과(최악쌍 ΔE 26.5, 기준 8).
+        빨강↔초록은 ΔE 4.2로 탈락해 쓰지 않는다. 증감 방향은 색이 아니라
+        0선 기준 좌(감소)/우(증가) 위치가 나타낸다.
+   =================================================================== */
+const OV={W:794,H:1123,M:32,      /* A4 세로 @96dpi — 위 절반 DEM, 아래 절반 일반관리비 */
+  navy:'#0B2C5C', ink:'#0b0b0b', sec:'#52514e', mut:'#898781',
+  grid:'#e1e0d9', base:'#c3c2b7', line:'#e3e8ef', band:'#f4f7fb',
+  /* 증감 방향색(박해성 지정). ▲/▼ 화살표가 함께 있어 색을 못 봐도 방향을 읽을 수 있다
+     — 적록은 색각이상 분리도가 낮으므로 색 단독으로는 쓰지 않는다. 흰 배경 대비 5.1:1 / 7.9:1. */
+  up:'#008000', down:'#A80000',
+  SNKO:'#1E6FD9', HALK:'#EB6834'};
+const xesc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// 한글 1.0em / 영숫자 0.55em 어림 — 라벨이 칸을 넘지 않게 자르는 용도
+const isWide=ch=>/[ᄀ-ᇿ㄰-㆏가-힯　-〿！-｠]/.test(ch);
+function textW(s,px){ let w=0; for(const ch of String(s)) w+=(isWide(ch)?1.0:0.55)*px; return w; }
+/* 폭에 맞춰 줄바꿈(한글은 단어 경계가 드물어 글자 단위로 접되, 가까이 공백이 있으면 거기서 끊는다).
+   마지막 줄은 남은 내용을 …로 자른다. */
+function wrapText(s,px,max,maxLines){
+  const chars=[...String(s)], out=[]; let cur='', w=0;
+  const cw=ch=>(isWide(ch)?1.0:0.55)*px;
+  for(let i=0;i<chars.length;i++){
+    if(w+cw(chars[i])>max){
+      if(out.length>=maxLines-1){ out.push(clipText(cur+chars.slice(i).join(''),px,max)); return out; }
+      const br=cur.lastIndexOf(' ');
+      if(br>cur.length*0.6){ out.push(cur.slice(0,br)); cur=cur.slice(br+1); }
+      else { out.push(cur); cur=''; }
+      w=0; for(const c of cur) w+=cw(c);
+    }
+    cur+=chars[i]; w+=cw(chars[i]);
+  }
+  if(cur) out.push(cur);
+  return out.slice(0,maxLines);
+}
+function clipText(s,px,max){
+  let out='',w=0;
+  for(const ch of String(s)){ const cw=(isWide(ch)?1.0:0.55)*px;
+    if(w+cw>max-px*0.7) return out+'…'; out+=ch; w+=cw; }
+  return out;
+}
+const manOnly=v=>(v>=0?'+':'−')+(Math.abs(v)/10000).toFixed(1);
+/* 요약 문서에서는 8자리 원 단위가 한눈에 안 들어와 만불로 줄여 쓴다 (56,272,372 → 5,627만불) */
+const manWon=v=>Math.round(v/10000).toLocaleString()+'만불';
+/* 축이 딱 떨어지면서 막대가 판을 충분히 채우도록 올림(1·1.2·1.5·2·2.5·3·4·5·6·8·10) */
+function niceCeil(v){
+  if(!(v>0)) return 1;
+  const e=Math.pow(10,Math.floor(Math.log10(v))), m=v/e;
+  const steps=[1,1.2,1.5,2,2.5,3,4,5,6,8,10];
+  return (steps.find(s=>m<=s+1e-9)||10)*e;
+}
+
+/* 지역별로 장금·흥아 증감을 한 줄에 모은다(상위 7개 지역) */
+function regionPairs(item){
+  const src=item==='DEM'?MODEL.demR:MODEL.gacR, m=new Map();
+  src.forEach(o=>{ let g=m.get(o.region); if(!g){g={region:o.region,SNKO:0,HALK:0};m.set(o.region,g);} g[o.comp]+=o.diff; });
+  return [...m.values()].map(g=>({...g,mag:Math.abs(g.SNKO)+Math.abs(g.HALK)}))
+    .filter(g=>g.mag>0).sort((a,b)=>b.mag-a.mag).slice(0,6);
+}
+
+/* 발산형 가로 막대 — 0선 좌=감소, 우=증가. 색은 방향이 아니라 선사(정체성)를 나타낸다. */
+/* 지역명 | 장금 값 | 흥아 값 | 막대  — 한 지역이 눈금을 독점해도 나머지를 숫자로 읽을 수 있게 한다 */
+function ovChart(x,y,w,h,item){
+  const rows=regionPairs(item);
+  const nameR=x+104, v1R=nameR+44, v2R=v1R+44;   // 이름/값 열의 오른쪽 끝
+  const gut=v2R-x+12, padR=18, padT=20, padB=28;
+  const px0=x+gut, pw=w-gut-padR, py0=y+padT, ph=h-padT-padB;
+  let raw=0; rows.forEach(r=>{ raw=Math.max(raw,Math.abs(r.SNKO),Math.abs(r.HALK)); });
+  const dom=niceCeil(raw||1);                      // 눈금이 딱 떨어지도록 올림
+  const cx=px0+pw/2, sx=v=>cx+(v/dom)*(pw/2);
+  let s='';
+  const rowH=rows.length?ph/rows.length:ph, bt=Math.max(8,Math.min(14,rowH/2-3));
+  /* 행 교차 음영 — 지역명·숫자·막대를 한 줄로 묶어 준다.
+     가로 구분선 대신 음영을 쓴 이유: 세로 눈금선이 이미 있어 가로선까지 그으면 격자가 되어 시끄럽다. */
+  rows.forEach((r,i)=>{ if(i%2)
+    s+=`<rect x="${x}" y="${py0+i*rowH}" width="${px0+pw-x}" height="${rowH}" fill="${OV.band}"/>`; });
+  // 눈금 — 실선 hairline, 0선만 한 단계 진하게. 라벨은 양 끝과 0에만(눈금 숫자 남발 금지)
+  [-1,-0.5,0,0.5,1].forEach(t=>{ const gx=cx+t*(pw/2);
+    s+=`<line x1="${gx}" y1="${py0}" x2="${gx}" y2="${py0+ph}" stroke="${t===0?OV.base:OV.grid}" stroke-width="1"/>`;
+    if(t===0||Math.abs(t)===1)
+      s+=`<text x="${gx}" y="${py0+ph+18}" fill="${OV.mut}" font-size="11" text-anchor="middle" style="font-variant-numeric:tabular-nums">${t===0?'0':(t<0?'−':'+')+(dom/10000)}</text>`; });
+  // 값 열 머리글 = 범례 역할(색 조각 + 선사명). 별도 범례 상자를 두지 않는다.
+  [[v1R,'장금',OV.SNKO],[v2R,'흥아',OV.HALK]].forEach(([xr,nm,col])=>{
+    s+=`<text x="${xr}" y="${py0-6}" fill="${OV.mut}" font-size="10.5" text-anchor="end">${nm}</text>`;
+    s+=`<rect x="${xr-textW(nm,10.5)-11}" y="${py0-14}" width="7" height="7" rx="1.5" fill="${col}"/>`;
+  });
+  if(!rows.length){ s+=`<text x="${cx}" y="${py0+ph/2}" fill="${OV.mut}" font-size="13" text-anchor="middle">해당 증감 없음</text>`; return s; }
+  rows.forEach((r,i)=>{
+    const ry=py0+i*rowH, tb=ry+rowH/2+4;
+    s+=`<text x="${nameR}" y="${tb}" fill="${OV.sec}" font-size="11.5" text-anchor="end">${xesc(clipText(r.region,11.5,100))}</text>`;
+    // 정확한 값은 이 두 열이 담당하고, 막대는 크기 비교만 담당한다.
+    // 값에도 방향색(증가 초록·감소 빨강)을 준다 — 어느 선사 열인지는 위 머리글의 색 조각이 잡아 준다.
+    [[v1R,r.SNKO],[v2R,r.HALK]].forEach(([xr,v])=>{
+      s+=`<text x="${xr}" y="${tb}" fill="${v?(v>0?OV.up:OV.down):OV.mut}" font-size="11" font-weight="${v?700:400}"`
+        +` text-anchor="end" style="font-variant-numeric:tabular-nums">${v?manOnly(v):'–'}</text>`;
+    });
+    [['SNKO',OV.SNKO,-1],['HALK',OV.HALK,1]].forEach(([k,col,side])=>{
+      const v=r[k]; if(!v) return;
+      const by=ry+rowH/2+side*(bt/2+1)-bt/2;      // 두 막대 사이 2px 여백
+      const x1=sx(0), x2=sx(v), L=Math.abs(x2-x1);
+      if(L<0.6) return;
+      const bx=Math.min(x1,x2), rd=Math.min(4,L);  // 바깥쪽 끝만 4px 라운드
+      const p = v>=0
+        ? `M${bx} ${by} H${bx+L-rd} A${rd} ${rd} 0 0 1 ${bx+L} ${by+rd} V${by+bt-rd} A${rd} ${rd} 0 0 1 ${bx+L-rd} ${by+bt} H${bx} Z`
+        : `M${bx+L} ${by} H${bx+rd} A${rd} ${rd} 0 0 0 ${bx} ${by+rd} V${by+bt-rd} A${rd} ${rd} 0 0 0 ${bx+rd} ${by+bt} H${bx+L} Z`;
+      s+=`<path d="${p}" fill="${col}"/>`;   // 값은 왼쪽 숫자 열에 있으므로 막대엔 라벨을 붙이지 않는다
+    });
+  });
+  return s;
+}
+
+/* KPI 타일 — 값·증감·3개월 스파크라인. 증감은 잉크색(방향은 화살표가 표시).
+   DEM 증가는 수취 증가(긍정)·일반관리비 증가는 비용 증가(부정)로 의미가 반대라
+   색으로 좋고나쁨을 단정하지 않는다(원 보고서도 판단을 넣지 않는다). */
+function ovTile(x,y,w,h,r){
+  const col=r.comp==='SNKO'?OV.SNKO:OV.HALK;
+  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#ffffff" stroke="${OV.line}"/>`;
+  s+=`<rect x="${x}" y="${y+11}" width="4" height="${h-22}" rx="2" fill="${col}"/>`;
+  s+=`<text x="${x+18}" y="${y+22}" fill="${OV.sec}" font-size="13.5" font-weight="700">${COMP_NM[r.comp]}</text>`;
+  s+=`<text x="${x+18}" y="${y+52}" fill="${OV.ink}" font-size="29" font-weight="700">${manWon(r.cur)}</text>`;
+  s+=`<text x="${x+18}" y="${y+73}" fill="${r.diff>=0?OV.up:OV.down}" font-size="13.5" font-weight="700">`
+    +`${r.diff>=0?'▲':'▼'} ${(Math.abs(r.diff)/10000).toFixed(1)}만불</text>`;
+  /* 3개월 추이 — 최소~최대로 정규화(절대값으로 그리면 세 달이 다 비슷해 보인다).
+     막대마다 그 달을 바로 아래 붙이고 공통 바닥선을 그어, 어느 막대가 몇 월인지 헷갈리지 않게 한다. */
+  const v=[r.prev2,r.prev,r.cur], lo=Math.min(...v), hi=Math.max(...v), sp=(hi-lo)||1;
+  const mo=[MODEL.p.prev2M,MODEL.p.prevM,MODEL.p.curM].map(m=>m.slice(4));
+  const bw=18, gap=9, tot=bw*3+gap*2, bx0=x+w-20-tot, by1=y+60;
+  s+=`<line x1="${bx0-3}" y1="${by1+0.5}" x2="${bx0+tot+3}" y2="${by1+0.5}" stroke="${OV.line}"/>`;
+  v.forEach((val,i)=>{
+    const bh=8+((val-lo)/sp)*28, bx=bx0+i*(bw+gap), cur=i===2;
+    s+=`<rect x="${bx}" y="${by1-bh}" width="${bw}" height="${bh}" rx="2" fill="${cur?col:'#d7dee9'}"/>`;
+    s+=`<text x="${bx+bw/2}" y="${y+73}" fill="${cur?OV.sec:OV.mut}" font-size="10.5" text-anchor="middle"`
+      +`${cur?' font-weight="700"':''}>${mo[i]}</text>`;
+  });
+  s+=`<text x="${bx0+tot+3}" y="${y+22}" fill="${OV.mut}" font-size="10" text-anchor="end">월별 추이</text>`;
+  return s;
+}
+
+/* 주요 소명 — 사람이 고쳐 쓴 값이 있으면 그것을, 없으면 담당자 소명에서 자동 생성한 것을 쓴다.
+   PDF 전용이며 이메일 본문·엑셀에는 영향을 주지 않는다. */
+let OV_NOTES={};   // {항목: "여러 줄 문자열"} — 키가 없으면 자동 생성값 사용
+function noteTexts(item){
+  if(OV_NOTES[item]!=null)
+    return OV_NOTES[item].split('\n').map(s=>s.trim()).filter(Boolean);
+  const sum=summarize(MODEL).filter(r=>r.item===item), notes=[];
+  sum.forEach(r=>r.outs.forEach(o=>{ if(o.memo||(o.base&&o.base.cause))
+    notes.push({d:Math.abs(o.diff),t:`${COMP_NM[r.comp]} · ${itemText(item,r.comp,o)}`}); }));
+  notes.sort((a,b)=>b.d-a.d);
+  return notes.map(n=>n.t);
+}
+/* 줄 단위로 펼쳐 둔다 — 몇 줄인지 알아야 차트에 남는 자리를 정할 수 있다 */
+function noteLines(item,w,maxLines){
+  const out=[];
+  for(const t of noteTexts(item)){
+    if(out.length>=maxLines) break;
+    wrapText(t,12,w-20,maxLines-out.length).forEach((x,j)=>out.push({t:x,first:j===0}));
+  }
+  return out;
+}
+const OV_BOXES=[['DEM','ovnDEM'],['일반관리비','ovnGAC']];
+/* 내용만큼 늘려 준다 — 소명은 한 건이 두 줄을 넘기 쉬워, 좁은 칸에서 스크롤하며 쓰면 눈이 아프다 */
+function growBox(el){
+  if(!el) return;
+  el.style.height='auto';
+  el.style.height=Math.max(118, Math.min(420, el.scrollHeight+2))+'px';
+}
+function syncNoteBoxes(){
+  OV_BOXES.forEach(([item,id])=>{
+    const el=$(id); if(!el) return;
+    if(document.activeElement===el){ growBox(el); return; }   // 입력 중이면 값은 건드리지 않는다
+    el.value = OV_NOTES[item]!=null ? OV_NOTES[item] : noteTexts(item).join('\n');
+    growBox(el);
+  });
+  showNoteCount();
+}
+/* 적어 넣은 것 중 몇 건이 실제로 PDF에 들어갔는지 알려 준다 —
+   6줄 제한 때문에 뒤쪽이 조용히 빠지면 "왜 안 나오지?" 하게 된다. */
+function showNoteCount(){
+  const box=$('ovCount'); if(!box||!MODEL) return;
+  const iw=OV.W-OV.M*2;
+  const bl=Math.max(3, noteLines('DEM',iw,6).length, noteLines('일반관리비',iw,6).length);
+  let over=false;
+  const parts=OV_BOXES.map(([item])=>{
+    const total=noteTexts(item).length;
+    const used=noteLines(item,iw,bl).filter(l=>l.first).length;
+    if(used<total) over=true;
+    return `${item} <b>${used}/${total}건</b>`;
+  });
+  box.innerHTML=`<span style="color:${over?'#B26A00':'var(--sub)'}">PDF에 실린 소명 — ${parts.join(' · ')}`
+    +(over?' (지면이 모자라 뒤쪽은 빠졌습니다)':'')+`</span><br>`;
+}
+let OV_TIMER=null;
+OV_BOXES.forEach(([item,id])=>{
+  const el=$(id); if(!el) return;
+  el.addEventListener('input',()=>{
+    OV_NOTES[item]=el.value; growBox(el);
+    clearTimeout(OV_TIMER); OV_TIMER=setTimeout(renderOnePager,400);   // 타이핑이 멈추면 다시 그린다
+  });
+});
+if($('ovEdit')) $('ovEdit').addEventListener('click',e=>{
+  const b=e.target.closest('[data-rev]'); if(!b) return;
+  delete OV_NOTES[b.dataset.rev]; syncNoteBoxes(); renderOnePager();
+});
+
+/* 반쪽 한 덩어리: 제목 / 선사 타일 2 / 지역별 증감 / 주요 소명 */
+function ovSection(x,y,w,h,item,label,sub,bandLines){
+  const sum=summarize(MODEL).filter(r=>r.item===item);
+  let s='';
+  s+=`<rect x="${x}" y="${y}" width="5" height="24" rx="2.5" fill="${OV.navy}"/>`;
+  // 제목+부제를 한 <text>의 tspan으로 이어 붙인다 — 글자폭을 추정하지 않으므로 겹칠 수 없다
+  s+=`<text x="${x+15}" y="${y+20}"><tspan fill="${OV.ink}" font-size="18" font-weight="700">${xesc(label)}</tspan>`
+    +`<tspan fill="${OV.mut}" font-size="12">   ${xesc(sub)}</tspan></text>`;
+  s+=`<line x1="${x}" y1="${y+32}" x2="${x+w}" y2="${y+32}" stroke="${OV.line}"/>`;
+  // 선사 타일 2장
+  const tw=(w-16)/2, ty=y+42, th=88;
+  sum.forEach((r,i)=>{ s+=ovTile(x+i*(tw+16),ty,tw,th,r); });
+  // 소명이 차지할 만큼만 아래를 떼어 주고, 남는 세로는 전부 차트가 쓴다(빈 공간 방지)
+  const ny=y+h-(28+(bandLines-1)*17);
+  const cy=y+150, ch=(ny-14)-cy;
+  s+=`<text x="${x}" y="${cy-8}"><tspan fill="${OV.ink}" font-size="13.5" font-weight="700">지역별 증감</tspan>`
+    +`<tspan fill="${OV.mut}" font-size="11.5">  (만불 · 당월 − 전월)</tspan></text>`;
+  s+=ovChart(x,cy,w,ch,item);
+  // 주요 소명 — 요점이 잘리지 않는 게 우선이라 한 건이 여러 줄이어도 그대로 싣는다
+  s+=`<text x="${x}" y="${ny}" fill="${OV.ink}" font-size="13" font-weight="700">주요 소명</text>`;
+  const lines=noteLines(item,w,bandLines);
+  if(!lines.length) s+=`<text x="${x+72}" y="${ny}" fill="${OV.mut}" font-size="12.5">등록된 소명이 없습니다.</text>`;
+  lines.forEach((L,i)=>{
+    const ly=ny+20+i*17;
+    if(L.first) s+=`<circle cx="${x+4}" cy="${ly-4}" r="2.2" fill="${OV.mut}"/>`;
+    s+=`<text x="${x+(L.first?14:20)}" y="${ly}" fill="${OV.sec}" font-size="12">${xesc(L.t)}</text>`;
+  });
+  return s;
+}
+
+function buildOverviewSVG(){
+  const p=PERIOD, y4=p.curM.slice(0,4), m4=+p.curM.slice(4);
+  const W=OV.W, H=OV.H, M=OV.M, iw=W-M*2;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Malgun Gothic, 맑은 고딕, sans-serif">`;
+  s+=`<rect width="${W}" height="${H}" fill="#ffffff"/>`;
+  // 헤더
+  s+=`<rect x="0" y="0" width="${W}" height="76" fill="${OV.navy}"/>`;
+  s+=`<rect x="${M}" y="22" width="32" height="32" rx="7" fill="#D7263D"/>`;
+  s+=`<text x="${M+16}" y="43" fill="#fff" font-size="12.5" font-weight="800" text-anchor="middle">BCT</text>`;
+  s+=`<text x="${M+45}" y="38" fill="#ffffff" font-size="21" font-weight="700">${y4}년 ${m4}월 DEM · 일반관리비 증감 현황</text>`;
+  s+=`<text x="${M+45}" y="58" fill="#b9c9e3" font-size="12">장금 및 흥아 · 전월 ${p.prevM} 대비 · 금액 단위 만불(= US$ 10,000) · 포트별 상세는 첨부 엑셀 참고</text>`;
+  s+=`<text x="${W-M}" y="46" fill="#b9c9e3" font-size="12" text-anchor="end">장금상선 심사팀</text>`;
+  // 위 절반 = DEM / 아래 절반 = 일반관리비. 소명 줄 수는 둘 중 많은 쪽에 맞춰 위아래를 대칭으로 둔다
+  const secH=472;   // 96 + 472 + 34 + 472 = 1074 < 푸터선(1085)
+  const bandLines=Math.max(3, noteLines('DEM',iw,6).length, noteLines('일반관리비',iw,6).length);
+  s+=ovSection(M, 96,      iw, secH, 'DEM',      'DEM',     '체선료 · 체화료 수취액', bandLines);
+  s+=`<line x1="${M}" y1="${96+secH+16}" x2="${W-M}" y2="${96+secH+16}" stroke="${OV.line}"/>`;
+  s+=ovSection(M, 96+secH+34, iw, secH, '일반관리비','일반관리비','해외 법인 · 대리점 발생 비용', bandLines);
+  // 푸터
+  s+=`<line x1="${M}" y1="${H-38}" x2="${W-M}" y2="${H-38}" stroke="${OV.line}"/>`;
+  s+=`<text x="${M}" y="${H-20}" fill="${OV.mut}" font-size="10.5">출처 : SVMS · 소명 : 담당자 비고 · 증감 = 당월 − 전월</text>`;
+  s+=`<text x="${W-M}" y="${H-20}" fill="${OV.mut}" font-size="10.5" text-anchor="end">막대 좌측 = 감소, 우측 = 증가 · 색 = 선사</text>`;
+  s+=`</svg>`;
+  return s;
+}
+
+/* SVG → canvas → JPEG → 1페이지 PDF (외부 라이브러리 없음) */
+async function svgToPdf(svg,scale){
+  const img=await new Promise((res,rej)=>{ const i=new Image();
+    i.onload=()=>res(i); i.onerror=()=>rej(new Error('SVG 래스터화 실패'));
+    i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
+  const cv=document.createElement('canvas');
+  cv.width=Math.round(OV.W*scale); cv.height=Math.round(OV.H*scale);
+  const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height);
+  cx.drawImage(img,0,0,cv.width,cv.height);
+  const bin=atob(cv.toDataURL('image/jpeg',0.92).split(',')[1]);
+  const pw=595.28, ph=841.89;                       // A4 세로 pt
+  let out='%PDF-1.4\n'; const off=[]; const add=t=>{out+=t;};
+  off[0]=out.length; add('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+  off[1]=out.length; add('2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+  off[2]=out.length; add(`3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n`);
+  off[3]=out.length; add(`4 0 obj\n<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${bin.length}>>\nstream\n${bin}\nendstream\nendobj\n`);
+  const cont=`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  off[4]=out.length; add(`5 0 obj\n<</Length ${cont.length}>>\nstream\n${cont}\nendstream\nendobj\n`);
+  const xref=out.length;
+  add('xref\n0 6\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  add(`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+  let b=''; for(let i=0;i<out.length;i++) b+=String.fromCharCode(out.charCodeAt(i)&0xff);
+  return {b64:btoa(b), kb:Math.round(out.length/1024)};
+}
+
+let PDF_B64=null, PDF_SEQ=0;
+const pdfName=()=>`${PERIOD.curM} DEM 및 일반관리비 요약.pdf`;
+async function renderOnePager(){
+  if(!MODEL) return;
+  const seq=++PDF_SEQ;
+  let svg;
+  try{ svg=buildOverviewSVG(); }catch(e){ $('ovHint').textContent='요약 생성 실패: '+e.message; return; }
+  $('ovWrap').innerHTML=svg;
+  syncNoteBoxes();                                  // 편집칸을 현재 값과 맞춘다(입력 중이면 건너뜀)
+  try{
+    const r=await svgToPdf(svg,2.0);                // ≈192dpi — 인쇄 선명도와 첨부 용량의 절충
+    if(seq!==PDF_SEQ) return;                       // 그새 다시 그려졌으면 버림
+    PDF_B64=r.b64;
+    const edited=Object.keys(OV_NOTES).length? ` · <b style="color:#B26A00">소명 직접 수정됨</b>(${Object.keys(OV_NOTES).join('·')})`:'';
+    $('ovHint').innerHTML=`PDF ${r.kb}KB · 이메일 본문·엑셀과 <b>같은 데이터</b>로 그려집니다(AI 문구를 적용하면 여기도 함께 바뀝니다). 막대 색은 선사 구분이며, 증감 방향은 0선 기준 좌우 위치가 나타냅니다.${edited}`;
+  }catch(e){
+    PDF_B64=null;
+    $('ovHint').textContent='PDF 생성 실패: '+e.message+' — 화면 미리보기는 정상이며, 이메일엔 첨부되지 않습니다.';
+  }
+}
+$('pdfBtn').onclick=()=>{
+  if(!PDF_B64){ alert('PDF가 아직 준비되지 않았습니다.'); return; }
+  const bin=atob(PDF_B64), arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([arr],{type:'application/pdf'}));
+  a.download=pdfName(); a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+
+/* ===================================================================
+   AI 인사이트 (Sonnet) — 서버 프록시 경유, 키는 브라우저에 없음
+   =================================================================== */
+function aiPayload(){
+  const p=PERIOD, sum=summarize(MODEL);
+  const past=HISTORY.filter(h=>h.month<p.curM).slice(-3).map(h=>
+    `[${h.month}]\n`+ (h.lead||[]).join('\n') + '\n' +
+    (h.rows||[]).map(r=>`  · ${r.item}/${COMP_NM[r.comp]} 차액 ${won(r.diff||0)} : ${r.naeyeok||''}`).join('\n')
+  ).join('\n\n');
+
+  const cur=sum.map(s=>{
+    const lines=s.outs.map(o=>{
+      const tag=[]; if(o.base) tag.push(`기저효과추정:${o.base.text}`);
+      return `  - ${o.region} ${o.diff>=0?'+':''}${won(o.diff)} (전전월 ${won(o.prev2)} → 전월 ${won(o.prev)} → 당월 ${won(o.cur)})` +
+             (o.memo?`\n      담당자소명: ${o.memo}`:`\n      담당자소명: (없음)`) +
+             (tag.length?`\n      ${tag.join(' / ')}`:'');
+    }).join('\n');
+    return `### ${s.item} · ${COMP_NM[s.comp]} : 전월 ${won(s.prev)} → 당월 ${won(s.cur)} (차액 ${won(s.diff)})\n${lines||'  (기준액 이상 증감 없음)'}`;
+  }).join('\n\n');
+
+  const system=
+`당신은 국적 컨테이너 선사(장금상선/흥아라인) 심사팀의 월간 "DEM·일반관리비 증감 현황 보고" 작성을 돕는 보조자다.
+DEM = 체선료(Demurrage)·체화료. 일반관리비 = 해외 법인/대리점 판매관리비.
+
+[문투 규칙]
+- 과거 발송본과 같은 문체를 쓴다. 격식체 '~하였습니다'.
+- 지역명은 주어진 것을 그대로 쓴다(제밸알리, 상해, 천진, 국내 부산 등). 항구코드·대리점코드를 문장에 쓰지 않는다.
+- 총평은 한 문장. 증가 지역과 감소 지역을 대비시킨다.
+  예) "두바이, 천진, 국내 부산 지역의 수취액은 감소하였지만 인도 및 일본 지역의 수취액이 크게 증가하면서 전월 대비 증가하였습니다."
+
+[요약 규칙 — 실제 발송본 5개월(2026-01~05)을 세어서 나온 관습이다. 반드시 지킨다]
+1. 총평(leads)에는 **금액을 절대 쓰지 않는다**. 발송본 본문 27문장 중 금액이 나온 것은 0건이다.
+   금액은 바로 아래 표에 있으므로 문장에 넣으면 중복이다. ('만불', '$', 'USD' 모두 금지)
+2. **사람 이름·직함을 쓰지 않는다**(총평·지역문구 모두). 발송본 전체에서 0건이다.
+   담당자소명에 "주재원(김동현) 자녀 학자금"처럼 이름이 있어도 "자녀 학자금"으로만 쓴다.
+3. **환율·환차·환산을 원인으로 쓰지 않는다**. 발송본 5개월 전체에서 0건이다.
+   환율은 내부 참조용 월평균이라 증감 사유가 되지 못한다. 소명에 환율 얘기만 있으면 그 지역은 빼라.
+4. 총평의 지역은 **많아야 3~4개**만 고른다(발송본 평균 3.9개). 금액이 큰 순서로 고르고,
+   나머지는 "그 외 지역", "전 지역에 걸쳐 전반적인" 처럼 묶어서 표현한다.
+5. 같은 원인이 여러 지역에 걸치면 지역을 나열하지 말고 하나로 합친다.
+   예) "전월에 반영되었던 두바이 지역의 전쟁 위험수당 효과가 상쇄되었고, 전 지역에 걸쳐 전반적인 비용 감소 영향이 작용하여 전월 대비 감소하였습니다."
+6. 지역문구(items)는 담당자소명을 **짧게 다듬는다**. 내부 사정을 길게 옮기지 말고 결과만 남긴다.
+   예) "베트남 사무소에서 오류 발생하여 6월 달에 조정하기로 합의 함" → "베트남 급여 익월 조정 예정 영향"
+7. 총평은 한 문장, 60자 안팎으로 짧게 쓴다(발송본 평균 59자).
+
+[반드시 지킬 것 — 사실 날조 금지]
+- 지역별 문구(items)는 **담당자소명이 있는 지역**에 대해서만 만든다. 소명 내용을 보고 문투로 다듬는 것이 임무다.
+- 담당자소명이 "(없음)"인 지역은 items에 넣지 말고 questions(담당자 확인 질문)에만 넣는다. 숫자만 보고 원인을 추측해 쓰지 않는다.
+- '기저효과추정'이 붙은 지역은 "전월 ○○ 영향" 형태로 표현해도 좋다.
+- 금액은 주어진 값만 쓴다.
+
+[출력] 다른 말 없이 아래 JSON 객체 하나만 출력한다.
+{"leads":{"DEM|SNKO":"문장","DEM|HALK":"문장","일반관리비|SNKO":"문장","일반관리비|HALK":"문장"},
+ "items":[{"item":"DEM","comp":"SNKO","region":"제밸알리","text":"제밸알리 모선 미기항으로 체화료 수금 감소 영향"}],
+ "insights":["짚어볼 만한 점 1","2","3"],
+ "questions":[{"item":"DEM","comp":"SNKO","region":"천진","ask":"담당자에게 물을 질문 한 문장"}]}
+items의 text에는 금액 괄호를 넣지 않는다(시스템이 붙인다).`;
+
+  const user=
+`## 과거 발송본 (문투 참고용)
+${past||'(없음)'}
+
+## 이번 달(${p.curM}) 데이터 — 지역 단위, 기준액 ${won(MODEL.thr)} USD 이상
+${cur}
+
+위 규칙대로 JSON 하나만 출력하라.`;
+  return {system,user};
+}
+async function askAI(){
+  const btn=$('aiBtn'), msg=$('aiMsg');
+  /* 왜 경과 초를 보여주나: 이 요청은 다 만들어질 때까지 한 글자도 오지 않는다(비스트리밍).
+     실측 1~2분이 정상인데 화면이 멈춘 것처럼 보여 창을 닫거나 다시 누르게 된다. */
+  const t0=Date.now(), label=btn.textContent;
+  btn.disabled=true; msg.className='fb-msg wait';
+  const tick=()=>{
+    const s=Math.round((Date.now()-t0)/1000);
+    btn.textContent=`AI 인사이트 받는 중… ${s}초`;
+    msg.textContent='생각하는 중입니다 — 최대 2~3분 걸립니다. 창을 닫지 마세요.';
+  };
+  tick(); const timer=setInterval(tick,1000);
+  try{
+    const {system,user}=aiPayload();
+    /* max_tokens 12000 (2026-07-29) — 4096 이면 모자란다.
+       Sonnet 5 는 답 쓰기 전 '생각'에 출력 토큰을 먼저 쓰는데, 실측(2026-06 자료)에서
+       4096 중 2,858 이 thinking 으로 나가 JSON 이 중간에 잘렸다(stop_reason=max_tokens).
+       상한은 허용치일 뿐 과금은 쓴 만큼이다. 서버 ai_proxy.php 상한도 16384 로 함께 올렸다. */
+    await new Promise(res=>setTimeout(res,1500));
+    const j={stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({
+      leads:{'DEM|SNKO':'주요 항만의 반출 지연 해소로 전월 대비 증가 폭이 제한적임',
+             'DEM|HALK':'전월과 유사한 수준을 유지함',
+             '일반관리비|SNKO':'사무실 임차료 갱신 영향으로 소폭 증가함',
+             '일반관리비|HALK':'특이 변동 없음'},
+      items:[],
+      insights:['체선료 증가분이 특정 항만 한 곳에 집중되어 있음','일반관리비는 계절성 범위 내 변동임','신규 발생 항목 없음'],
+      questions:[]})}]};
+    const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    AI=parseAI(txt);
+    if(!AI){
+      // 왜 못 읽었는지까지 알려준다 — 잘린 것과 형식이 이상한 것은 대처가 다르다
+      const why = j.stop_reason==='max_tokens'
+        ? `응답이 길이 제한에 걸려 중간에 잘렸습니다 (출력 ${j.usage?.output_tokens??'?'} 토큰). 관리자에게 max_tokens 상향을 알려주세요.`
+        : `응답을 JSON으로 읽지 못했습니다 (stop_reason=${j.stop_reason||'?'}).`;
+      throw new Error(why);
+    }
+    msg.className='fb-msg ok';
+    const bad=Object.values(AI.leads||{}).filter(t=>styleViolations(t,'lead').length).length
+             +(AI.items||[]).filter(it=>styleViolations(it.text,'item').length).length;
+    msg.textContent=`✔ 총평 ${Object.keys(AI.leads||{}).length}개 · 지역 문구 ${(AI.items||[]).length}개 · 인사이트 ${(AI.insights||[]).length}개`
+      +(bad?` — ⚠ 발송본 관습에 어긋나는 문장 ${bad}건(카드에 표시)`:'');
+    renderAI(); renderAsk();
+  }catch(e){
+    AI=null; msg.className='fb-msg err';
+    const secs=Math.round((Date.now()-t0)/1000);
+    // 시간이 모자란 것과 진짜 고장은 대처가 다르다 → 문구를 갈라 준다
+    const timedOut=/timed out|timeout|0 bytes/i.test(e.message||'');
+    msg.textContent = timedOut
+      ? `AI 시간 초과 (${secs}초) — 자료가 많아 오래 걸린 것입니다. 잠시 후 다시 눌러 보세요. `
+        + `계속 그러면 관리자에게 "ai_proxy.php 대기 시간"을 알려주세요. 규칙 기반 초안은 그대로 쓸 수 있습니다.`
+      : `AI 실패: ${e.message} — 규칙 기반 초안은 그대로 쓸 수 있습니다.`;
+    renderAI();
+  }finally{ clearInterval(timer); btn.disabled=false; btn.textContent=label; }
+}
+function parseAI(txt){
+  if(!txt) return null;
+  let s=txt.trim().replace(/^```(?:json)?/,'').replace(/```$/,'').trim();
+  const a=s.indexOf('{');
+  if(a<0) return null;
+  s=s.slice(a);
+  // 잘린 응답을 살렸을 때 마지막 한 건은 칸이 덜 찬 채로 올 수 있다 → 온전한 것만 남긴다
+  const take=o=>o?{leads:o.leads||{},
+                   items:(o.items||[]).filter(x=>x&&x.item&&x.comp&&x.region&&x.text),
+                   insights:(o.insights||[]).filter(x=>typeof x==='string'&&x.trim()),
+                   questions:(o.questions||[]).filter(x=>x&&x.item&&x.comp&&x.region&&x.ask)}:null;
+  const b=s.lastIndexOf('}');
+  if(b>0){ try{ return take(JSON.parse(s.slice(0,b+1))); }catch(_){} }
+  return take(repairTruncatedJson(s));   // 길이 제한에 걸려 잘린 응답이라도 완결된 부분까지는 건진다
+}
+/* 잘린 JSON 살리기 — 값이 온전하게 끝난 지점들을 모아 뒤에서부터 잘라 보며 파싱한다.
+   AI 응답이 max_tokens 에 걸리면 뒤쪽(questions 등)만 날아가고 앞쪽(총평·지역 문구)은 멀쩡한 경우가 많다.
+   어디서 잘렸는지는 매번 달라서 '마지막 한 지점'만 시도하면 실패한다 → 후보를 여러 개 두고 물러가며 시도.
+   끝내 못 살리면 예전처럼 null 을 돌려주므로 손해는 없다. */
+function repairTruncatedJson(s){
+  const scan=(str,cb)=>{ let inStr=false,esc=false;
+    for(let i=0;i<str.length;i++){ const c=str[i];
+      if(inStr){ if(esc) esc=false; else if(c==='\\') esc=true; else if(c==='"') inStr=false;
+                 else { cb(c,i,true); } continue; }
+      if(c==='"'){ inStr=true; continue; }
+      cb(c,i,false);
+    } };
+  // 값 하나가 온전히 끝난 자리 = 닫는 괄호 뒤, 또는 쉼표 앞
+  const cuts=[];
+  scan(s,(c,i,inStr)=>{ if(inStr) return;
+    if(c==='}'||c===']') cuts.push(i); else if(c===',') cuts.push(i-1); });
+  for(let n=cuts.length-1; n>=0 && n>=cuts.length-400; n--){
+    let out=s.slice(0,cuts[n]+1).replace(/[,\s]*$/,'');
+    if(!out) continue;
+    const stack=[];
+    scan(out,(c,i,inStr)=>{ if(inStr) return;
+      if(c==='{') stack.push('}'); else if(c==='[') stack.push(']');
+      else if(c==='}'||c===']') stack.pop(); });
+    const cand=out+stack.reverse().join('');
+    try{ const o=JSON.parse(cand); if(o && typeof o==='object' && (o.leads||o.items)) return o; }catch(_){}
+  }
+  return null;
+}
+/* ─── AI 문구가 담당자 소명과 사실상 같은지 판정 ────────────────────────────
+   왜 필요한가: 소명이 이미 한 줄로 깔끔하면 AI 문구가 담당자 문장에 '영향' 두 글자만
+   붙인 것이 된다(2026-08-06 실측: 13건 중 8건, 러시아·말레이시아·태국은 겹침 1.00).
+   그런 건은 고를 이유가 없고, 담당자가 쓴 원문을 덮어쓸 이유도 없다.
+
+   왜 화면에서 접는가(프롬프트로 안 만들게 하지 않는 이유) — 2026-08-06 실험(각 3회):
+     · 규칙을 넣어도 8건 중 2건은 계속 중복으로 나왔다(효과 불완전)
+     · 회차마다 목록이 갈렸다(같은 자료로 두 번 돌리면 결과가 다르다)
+     · 빠진 이유가 출력에 없어 '안 만든 것'과 '못 만든 것'을 구분할 수 없다
+   화면 계산은 결정론적이고, 접힌 것도 펴보면 그대로 있어 정보가 사라지지 않는다.
+
+   ⚠ 판정은 표시일 뿐 막지 않는다 — 접힌 것도 펴서 개별 [적용]할 수 있다. */
+const SIMSTOP=['전월 대비','전월대비','영향','으로','로 인한','인한','에 따른','하며','되어','됨','임','함','및'];
+function simTokens(s){
+  let t=String(s||'')
+    .replace(/\([^)]*\)/g,' ')                                   // 괄호 안(금액·부연)
+    .replace(/[0-9][0-9,.]*\s*(만불|만위안|천불|불|위안|건|만)?/g,' ');   // 숫자
+  for(const w of SIMSTOP) t=t.split(w).join(' ');
+  t=t.replace(/[^0-9A-Za-z가-힣]+/g,' ');
+  return new Set(t.split(' ').filter(x=>x.length>1));
+}
+function simRatio(a,b){                                          // 자카드
+  const A=simTokens(a), B=simTokens(b);
+  if(!A.size||!B.size) return 0;
+  let inter=0; A.forEach(x=>{ if(B.has(x)) inter++; });
+  return inter/(A.size+B.size-inter);
+}
+/* 원 소명(그대로 / 정제본) 중 더 비슷한 쪽으로 판정한다 */
+function aiNovelty(memo,aiText){
+  if(!memo) return {sim:0,kind:'new',label:'새로 씀'};              // 소명이 없던 자리
+  const s=Math.max(simRatio(memo,aiText), simRatio(sanitizeCause(memo),aiText));
+  if(s>=0.6) return {sim:s,kind:'same',label:'원문과 거의 같음'};
+  if(s>=0.3) return {sim:s,kind:'edit',label:'다듬음'};
+  return {sim:s,kind:'big',label:'크게 다듬음'};
+}
+/* (item|comp|region) → 담당자 소명 */
+function memoMap(){
+  const m={};
+  if(!MODEL) return m;
+  summarize(MODEL).forEach(s=>s.outs.forEach(o=>{ m[`${s.item}|${s.comp}|${o.region}`]=o.memo||''; }));
+  return m;
+}
+let aiShowSame=false;   // '원문과 거의 같음'을 펴서 볼지
+
+function renderAI(){
+  if(!AI){ $('aiOut').innerHTML=`<div class="hint">AI 추천을 받으면 여기에 <b>총평 문장</b>·<b>지역별 문구</b>·<b>인사이트</b>가 나오고, 건별로 <b>[적용]</b>해 본문에 넣을 수 있습니다. 받지 않아도 본문은 규칙 기반으로 이미 완성되어 있습니다.</div>`; return; }
+  // 발송본 관습을 어긴 문장은 눈에 띄게 표시한다 (막지는 않는다 — 판단은 사람이)
+  const warn=v=>v.length?` <span class="stywarn" title="발송본 5개월 관습: 본문 금액 0회·인명 0회·환율 사유 0회·지역 평균 3.9개">⚠ ${v.join('·')}</span>`:'';
+  const leadCards=Object.keys(AI.leads).map(k=>{
+    const [item,comp]=k.split('|'); if(!COMP_NM[comp]) return '';
+    const on=AI_APPLIED.leads[k]===AI.leads[k];
+    const v=styleViolations(AI.leads[k],'lead');
+    return `<div class="sugg${v.length?' bad':''}"><div class="h">${esc(item)} · <b>${COMP_NM[comp]}</b> 총평${warn(v)}
+      <span class="act"><button class="btn sm" data-lead="${esc(k)}">${on?'적용됨 ✓':'적용'}</button></span></div>
+      <div class="t">${esc(AI.leads[k])}</div></div>`;
+  }).join('');
+  const MEMO=memoMap();
+  const card=(it,i)=>{
+    const k=`${it.item}|${it.comp}|${it.region}`;
+    const on=AI_APPLIED.items[k]===it.text;
+    const v=styleViolations(it.text,'item');
+    const n=aiNovelty(MEMO[k],it.text);
+    const badge=`<span class="novel ${n.kind}" title="담당자 소명과 겹치는 정도 ${Math.round(n.sim*100)}%">${n.label}</span>`;
+    return `<div class="sugg${v.length?' bad':''}"><div class="h">${esc(it.item)} · ${COMP_NM[it.comp]||it.comp} · <b>${esc(it.region)}</b> ${badge}${warn(v)}
+      <span class="act"><button class="btn sm" data-item="${i}">${on?'적용됨 ✓':'적용'}</button></span></div>
+      <div class="t">${esc(it.text)}</div>
+      ${n.kind==='same'?`<div class="orig">담당자 소명: ${esc(MEMO[k])}</div>`:''}</div>`;
+  };
+  // '원문과 거의 같음'은 접어 둔다 — 눈에 들어와야 하는 건 AI가 실제로 다듬은 것뿐
+  const idx=(AI.items||[]).map((it,i)=>({it,i,same:aiNovelty(MEMO[`${it.item}|${it.comp}|${it.region}`],it.text).kind==='same'}));
+  const fresh=idx.filter(x=>!x.same), same=idx.filter(x=>x.same);
+  const itemBlock = idx.length ? `
+     <div class="hint" style="margin:10px 0 6px"><b>지역별 문구 추천</b> — 적용하면 본문 표의 '내역'에 들어갑니다.
+       ${same.length?`<br>담당자 소명과 사실상 같은 <b>${same.length}건</b>은 접어 두었습니다 (고를 이유가 없는 것들입니다).`:''}</div>
+     ${fresh.length?`<div class="grid2">${fresh.map(x=>card(x.it,x.i)).join('')}</div>`
+                   :`<div class="hint">AI가 새로 다듬은 문구는 없습니다 — 담당자 소명이 이미 그대로 쓸 만합니다.</div>`}
+     ${same.length?`<div style="margin:10px 0 6px"><button type="button" class="btn sm" id="aiSameTog">${aiShowSame?'▾':'▸'} 원문과 거의 같은 ${same.length}건 ${aiShowSame?'접기':'보기'}</button></div>
+       ${aiShowSame?`<div class="grid2">${same.map(x=>card(x.it,x.i)).join('')}</div>`:''}`:''}` : '';
+  $('aiOut').innerHTML=
+    `<div class="grid2">${leadCards}</div>
+     ${itemBlock}
+     ${(AI.insights||[]).length?`<div class="hint" style="margin-top:12px"><b>💡 짚어볼 점</b></div><ul class="plain">${AI.insights.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;
+  if($('aiSameTog')) $('aiSameTog').onclick=()=>{ aiShowSame=!aiShowSame; renderAI(); };
+  $('aiOut').querySelectorAll('[data-lead]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.lead;
+    if(AI_APPLIED.leads[k]===AI.leads[k]) delete AI_APPLIED.leads[k]; else AI_APPLIED.leads[k]=AI.leads[k];
+    syncAllSwitch(); renderDraft(); renderAI();
+  });
+  $('aiOut').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{
+    const it=AI.items[+b.dataset.item], k=`${it.item}|${it.comp}|${it.region}`;
+    if(AI_APPLIED.items[k]===it.text) delete AI_APPLIED.items[k]; else AI_APPLIED.items[k]=it.text;
+    syncAllSwitch(); renderDraft(); renderAI();
+  });
+}
+/* 일괄 적용 대상 = 담당자 소명과 사실상 같은 것은 뺀다.
+   담당자가 쓴 원문을 같은 뜻의 AI 문장으로 덮어쓸 이유가 없다(원문 보존).
+   접힌 건도 필요하면 펴서 개별 [적용]할 수 있다. */
+function aiBulkItems(){
+  if(!AI) return [];
+  const MEMO=memoMap();
+  return (AI.items||[]).filter(it=>aiNovelty(MEMO[`${it.item}|${it.comp}|${it.region}`],it.text).kind!=='same');
+}
+function syncAllSwitch(){
+  if(!AI){ $('aiAll').checked=false; return; }
+  const bulk=aiBulkItems();
+  const total=Object.keys(AI.leads).length+bulk.length;
+  const onL=Object.keys(AI.leads).filter(k=>AI_APPLIED.leads[k]===AI.leads[k]).length;
+  const onI=bulk.filter(it=>AI_APPLIED.items[`${it.item}|${it.comp}|${it.region}`]===it.text).length;
+  $('aiAll').checked = total>0 && onL+onI===total;
+}
+$('aiAll').onchange=()=>{
+  if(!AI){ $('aiAll').checked=false; $('aiMsg').textContent='먼저 [AI 인사이트 받기]를 눌러 주세요.'; return; }
+  if($('aiAll').checked){
+    AI_APPLIED={leads:{...AI.leads},items:{}};
+    aiBulkItems().forEach(it=>{ AI_APPLIED.items[`${it.item}|${it.comp}|${it.region}`]=it.text; });
+  }else AI_APPLIED={leads:{},items:{}};
+  renderDraft(); renderAI();
+};
+$('aiBtn').onclick=askAI;
+$('askCopy').onclick=async()=>{
+  const t=askList(MODEL).map(a=>'- '+a.ask).join('\n');
+  try{ await navigator.clipboard.writeText(t); $('askCopy').textContent='복사됨 ✓'; setTimeout(()=>$('askCopy').textContent='목록 복사',1500);}catch(_){}
+};
+
+/* ---------- 이번 달 발송본을 히스토리에 적립 ---------- */
+$('histBtn').onclick=async()=>{
+  if(!MODEL) return;
+  const sum=summarize(MODEL);
+  const month={month:PERIOD.curM, prevMonth:PERIOD.prevM,
+    lead:['1) DEM 현황',
+          `(1) 장금 : ${leadText(MODEL,'DEM','SNKO')}`,
+          `(2) 흥아 : ${leadText(MODEL,'DEM','HALK')}`,
+          '2) 일반관리비',
+          `(1) 장금 : ${leadText(MODEL,'일반관리비','SNKO')}`,
+          `(2) 흥아 : ${leadText(MODEL,'일반관리비','HALK')}`],
+    rows:sum.map(r=>({item:r.item,comp:r.comp,prev:Math.round(r.prev),cur:Math.round(r.cur),diff:Math.round(r.diff),
+      naeyeok:r.naeyeok,
+      items:r.outs.map(o=>({region:o.region,text:itemText(r.item,r.comp,o),amount:Math.round(o.diff)}))}))};
+  try{
+    const r=await fetch('history.php',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({op:'append',month})});
+    const j=await r.json();
+    if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
+    $('histBtn').textContent=`적립됨 ✓ (총 ${j.count}개월)`;
+    await loadHistory();
+    setTimeout(()=>$('histBtn').textContent='이번 달 히스토리에 추가',2500);
+  }catch(e){ alert('히스토리 저장 실패: '+e.message+'\n(사내 서버에서 실행해야 저장됩니다)'); }
+};
+
+/* =====================================================================
+   엑셀(3시트) — **부장 발송본 서식 그대로**
+
+   근거 파일: 99_etc/비통상비용 이메일/202605 DEM 및 일반관리비.xlsx (실제 발송본)
+   예전에는 값만 찍어 서식이 하나도 없는 표가 나왔다. 이제 발송본을 그대로 옮긴다:
+     · 시트 3개 = 요약 · DEM · 일관비  (순서는 발송본 그대로. 발송본의 첫 시트명은
+       'Sheet3' 이지만 손으로 만들다 남은 이름이라, 자동 생성물에서는 '요약' 으로 쓴다)
+     · 제목 16pt 굵게 가운데 병합 / `(단위)` 표기 / 머리행 음영 + 얇은 회색 격자
+     · 금액은 **반올림하지 않은 원값** + 표시서식 `#,##0`
+     · 차액·선사별 요약은 **엑셀 수식**(=D5-C5, =SUM(...)) — 받는 사람이 숫자를 고치면 따라 바뀐다
+     · 회사명은 블록 첫 줄에만 · 내역은 줄바꿈 + 행 높이 자동
+   ⚠ 서식을 쓰려면 xlsx.min.js 가 **xlsx-js-style**(SheetJS 포크)이어야 한다.
+     예전 SheetJS 커뮤니티판은 셀 서식을 못 쓴다 → 그 경우 값만 나오고 오류는 없다.
+
+   발송본과 다른 점 하나: 부장이 손으로 덧댄 보조열(DEM H·I열의 =E5/=SUM, 일관비 G·H열)은
+   재현하지 않는다. 자동 생성물에서는 의미가 없어서다.
+   ===================================================================== */
+const XLS_FONT='맑은 고딕';
+const xsFont=(sz,bold)=>({name:XLS_FONT,sz,bold:!!bold});
+const XLS_BD=(()=>{const t={style:'thin',color:{rgb:'FFABABAB'}};return {top:t,bottom:t,left:t,right:t};})();
+const XLS_NF='#,##0';
+const xsC=(v,s)=>({v:(v==null?'':v), t:(typeof v==='number'?'n':'s'), s});
+const xsN=(v,s)=>({v:(typeof v==='number'&&isFinite(v))?v:0, t:'n', s});
+const xsF=(f,v,s)=>({t:'n', f, v:(isFinite(v)?v:0), s});
+// 셀 배열 → 시트 (aoa_to_sheet 는 서식 객체를 그대로 못 받으므로 직접 만든다)
+function xsSheet(rows){
+  const ws={}; let maxC=0;
+  rows.forEach((row,R)=>{ (row||[]).forEach((c,C)=>{ if(c==null) return;
+    ws[XLSX.utils.encode_cell({r:R,c:C})]=c; if(C>maxC) maxC=C; }); });
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rows.length-1,0),c:maxC}});
+  return ws;
+}
+// 줄바꿈 칸의 행 높이(pt) 어림 — 열 너비(문자 수) 대비 한글은 두 칸으로 센다
+function xsRowH(text,chWidth){
+  if(!text) return 0;
+  let n=0;
+  for(const line of String(text).split('\n')){
+    let w=0; for(const ch of line) w += (ch.charCodeAt(0)>127?2:1);
+    n += Math.max(1, Math.ceil(w/chWidth));
+  }
+  return n<=1 ? 0 : Math.min(n*15+4, 409);
+}
+// SheetJS 는 wch 에 여백(≈0.83)을 더해 저장한다 → 발송본 너비에 맞춰 빼 둔다
+const xsCols=(...w)=>w.map(x=>({wch:Math.max(1,x-0.83)}));
+
+function buildWorkbook(){
+  const p=PERIOD, thr=MODEL.thr, sum=summarize(MODEL);
+  const prevN=+p.prevM, curN=+p.curM;
+  const wb=XLSX.utils.book_new();
+
+  /* ── ① 요약 (발송본 시트명은 'Sheet3' 이지만 자동 생성물이라 '요약' 으로 둔다) ── */
+  {
+    // 머리행 음영: 발송본의 테마색(accent1 tint .80)을 그대로 푼 값
+    const hd={font:xsFont(11,true),fill:{fgColor:{rgb:'FFC1E5F5'},patternType:'solid'},
+              border:XLS_BD,alignment:{horizontal:'center',vertical:'center'}};
+    const cC={font:xsFont(11),border:XLS_BD,alignment:{horizontal:'center',vertical:'center'}};
+    const cN={font:xsFont(11),border:XLS_BD,numFmt:XLS_NF,alignment:{horizontal:'right',vertical:'center'}};
+    const cT={font:xsFont(11),border:XLS_BD,alignment:{vertical:'center',wrapText:true}};
+    const rows=[[],[],[],
+      [null,null,null,null,null,xsC('(단위:US$)',{font:xsFont(11,true),alignment:{horizontal:'right',vertical:'center'}})],
+      [xsC('항목',hd),xsC('회사',hd),xsN(prevN,hd),xsN(curN,hd),xsC('차액',hd),xsC('내역',hd)]];
+    const rh=[];
+    sum.forEach((r,i)=>{
+      const R=rows.length, rn=R+1;
+      rows.push([ xsC(i%2===0?r.item:'',cC), xsC(COMP_NM[r.comp],cC),
+                  xsN(r.prev,cN), xsN(r.cur,cN), xsF(`D${rn}-C${rn}`,r.diff,cN),
+                  xsC(r.naeyeok||'',cT) ]);
+      const h=xsRowH(r.naeyeok,84); if(h) rh[R]={hpt:h};
+    });
+    const ws=xsSheet(rows);
+    ws['!cols']=xsCols(11,8,13,13,13,84.625);
+    ws['!rows']=rh;
+    // 항목명은 선사 두 줄을 묶어 병합 (DEM 2줄 / 일반관리비 2줄)
+    ws['!merges']=[];
+    for(let i=0;i<sum.length;i+=2){
+      if(i+1<sum.length) ws['!merges'].push({s:{r:5+i,c:0},e:{r:6+i,c:0}});
+    }
+    XLSX.utils.book_append_sheet(wb, ws, '요약');
+  }
+
+  /* ── ②③ 상세 두 시트 (DEM · 일관비) — 구조가 같아 한 함수로 ── */
+  const detail=(opt)=>{
+    const sz=opt.sz;
+    const tt={font:xsFont(16,true),alignment:{horizontal:'center',vertical:'center'}};
+    const un={font:xsFont(10,true),alignment:{horizontal:'right',vertical:'center'}};
+    // 머리행 음영: 발송본의 테마색(dk2 tint .90)을 그대로 푼 값
+    const hd={font:xsFont(sz,true),fill:{fgColor:{rgb:'FFDCEAF7'},patternType:'solid'},
+              border:XLS_BD,alignment:{horizontal:'center',vertical:'center'}};
+    const cL={font:xsFont(sz),border:XLS_BD,alignment:{vertical:'center'}};
+    const cC={font:xsFont(sz),border:XLS_BD,alignment:{horizontal:'center',vertical:'center'}};
+    const cN={font:xsFont(sz),border:XLS_BD,numFmt:XLS_NF,alignment:{horizontal:'right',vertical:'center'}};
+    const cT={font:xsFont(sz),border:XLS_BD,alignment:{vertical:'center',wrapText:true}};
+    const cCb={font:xsFont(sz,true),border:XLS_BD,alignment:{horizontal:'center',vertical:'center'}};
+    const sL={font:xsFont(sz,true),border:XLS_BD,alignment:{vertical:'center'}};
+    const sN={font:xsFont(sz,true),border:XLS_BD,numFmt:XLS_NF,alignment:{horizontal:'right',vertical:'center'}};
+    const nc=opt.head.length;                       // 열 개수
+    const rows=[[xsC(opt.title,tt)],[],
+      [].concat(Array(nc-1).fill(null),[xsC('(단위 : USD)',un)]),
+      opt.head.map((h,i)=>(i===opt.mCols[0]||i===opt.mCols[1])?xsN(i===opt.mCols[0]?prevN:curN,hd):xsC(h,hd))];
+    const rh=[{hpt:26.25}];
+    const A=c=>XLSX.utils.encode_col(c);
+    ['SNKO','HALK'].forEach(comp=>{
+      const list=opt.rows.filter(o=>o.comp===comp);
+      if(!list.length) return;
+      const first=rows.length+1;                    // 엑셀 기준 첫 데이터 행
+      list.forEach((o,i)=>{
+        const R=rows.length, rn=R+1;
+        const cells=opt.cell(o,(i===0?COMP_NM[comp]:''),i===0?cCb:cL,{cL,cC,cN,cT});
+        cells[opt.dCol]=xsF(`${A(opt.mCols[1])}${rn}-${A(opt.mCols[0])}${rn}`,o.diff,cN);
+        rows.push(cells);
+        const h=opt.wrapCol!=null ? xsRowH(o.memo,opt.wrapW) : 0; if(h) rh[R]={hpt:h};
+      });
+      const last=rows.length, rn=rows.length+1;
+      const sp=list.reduce((s,o)=>s+o.prev,0), sc=list.reduce((s,o)=>s+o.cur,0);
+      const srow=Array(nc).fill(null).map(()=>xsC('',sL));
+      srow[0]=xsC(`${COMP_NM[comp]} 요약`,sL);
+      srow[opt.mCols[0]]=xsF(`SUM(${A(opt.mCols[0])}${first}:${A(opt.mCols[0])}${last})`,sp,sN);
+      srow[opt.mCols[1]]=xsF(`SUM(${A(opt.mCols[1])}${first}:${A(opt.mCols[1])}${last})`,sc,sN);
+      srow[opt.dCol]=xsF(`${A(opt.mCols[1])}${rn}-${A(opt.mCols[0])}${rn}`,sc-sp,sN);
+      rows.push(srow);
+    });
+    const ws=xsSheet(rows);
+    ws['!cols']=opt.cols;
+    ws['!rows']=rh;
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:nc-1}}];
+    XLSX.utils.book_append_sheet(wb, ws, opt.name);
+  };
+
+  detail({ name:'DEM', sz:10,
+    title:`장금 및 흥아 ${p.prevM}~${p.curM} DEM 현황`,
+    head:['회사','PORT_CD',p.prevM,p.curM,'차액','확인','내역'],
+    mCols:[2,3], dCol:4, wrapCol:null, wrapW:89,
+    cols:xsCols(8.625,8.375,9.25,9.25,7.75,4.75,89.375),
+    rows:MODEL.dem,
+    cell:(o,comp,cComp,S)=>[ xsC(comp,cComp), xsC(o.port,S.cL), xsN(o.prev,S.cN), xsN(o.cur,S.cN),
+                             null, xsC(isOutlier(o,thr)?'C':'',S.cC), xsC(o.memo||'',S.cL) ] });
+
+  detail({ name:'일관비', sz:11,
+    title:`장금 및 흥아 ${p.prevM}~${p.curM} 일반관리비 현황`,
+    head:['회사','Agency','대리점',p.prevM,p.curM,'차액','확인','내역'],
+    mCols:[3,4], dCol:5, wrapCol:7, wrapW:94,
+    cols:xsCols(9.875,8.25,11,10.625,10.625,9.75,5.25,94.25),
+    rows:MODEL.gac,
+    cell:(o,comp,cComp,S)=>[ xsC(comp,cComp), xsC(o.agent,S.cL), xsC(o.name||'',S.cL),
+                             xsN(o.prev,S.cN), xsN(o.cur,S.cN), null,
+                             xsC(isOutlier(o,thr)?'C':'',S.cC), xsC(o.memo||'',S.cT) ] });
+
+  return wb;
+}
+const attName=()=>`${PERIOD.curM} DEM 및 일반관리비.xlsx`;
+$('xlsxBtn').onclick=()=>{ if(!MODEL) return; XLSX.writeFile(buildWorkbook(), attName()); };
+
+/* ---------- 아웃룩 내보내기 (.eml, X-Unsent → 작성 중 초안으로 열림) ---------- */
+const b64utf8=s=>btoa(unescape(encodeURIComponent(s)));
+const wrap76=b=>b.replace(/(.{76})/g,'$1\r\n');
+const encWord=s=>/[^\x00-\x7F]/.test(s)?('=?UTF-8?B?'+b64utf8(s)+'?='):s;   // 헤더용 한글 인코딩
+function encAddrList(str){
+  return (str||'').split(/;\s*/).filter(Boolean).map(a=>{
+    const m=a.match(/^(.*?)\s*<([^>]+)>\s*$/);
+    return m ? `${encWord(m[1].trim())} <${m[2].trim()}>` : a.trim();
+  }).join(', ');
+}
+function buildEml(){
+  const subj=$('subj').value, to=$('to').value, cc=$('cc').value;
+  /* 본문 글꼴을 지정하지 않으면 아웃룩 기본값(굴림 12)으로 떨어진다 — 2026-08-06 실측.
+     표 서식은 renderDraft() 가 인라인으로 박아 두었으므로 여기서는 바깥 글꼴만 씌운다. */
+  const html='<html><head><meta charset="UTF-8"></head>'
+    +'<body style="font-family:\'맑은 고딕\',\'Malgun Gothic\',sans-serif;font-size:13px;line-height:1.6;color:#000">'
+    +$('body').innerHTML+'</body></html>';
+  const xlsxB64=XLSX.write(buildWorkbook(),{type:'base64',bookType:'xlsx'});
+  const fn=attName(), B='BCT_'+PERIOD.curM+'_BOUNDARY';
+  const L=[
+    'X-Unsent: 1',
+    'To: '+encAddrList(to),
+    'Cc: '+encAddrList(cc),
+    'Subject: '+encWord(subj),
+    'Date: '+new Date().toUTCString(),
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="'+B+'"','',
+    '--'+B,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64','',
+    wrap76(b64utf8(html)),'',
+    '--'+B,
+    'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Transfer-Encoding: base64',
+    "Content-Disposition: attachment; filename*=UTF-8''"+encodeURIComponent(fn),'',
+    wrap76(xlsxB64),''
+  ];
+  if(PDF_B64 && $('pdfAttach').checked){          // 한 장 요약 PDF
+    const pn=pdfName();
+    L.push('--'+B,
+      'Content-Type: application/pdf',
+      'Content-Transfer-Encoding: base64',
+      "Content-Disposition: attachment; filename*=UTF-8''"+encodeURIComponent(pn),'',
+      wrap76(PDF_B64),'');
+  }
+  L.push('--'+B+'--','');
+  return L.join('\r\n');
+}
+/* ---------- '✉ Outlook에서 열기'(mailto) 는 없앴다 — 2026-08-06 ----------
+   왜 지웠나: mailto 는 주소 전체 길이 한도(윈도우·아웃룩 약 2,000자)에 걸려
+   이 보고서의 **본문**을 실어 나를 수 없다. 실측으로 확인된 것:
+     · 본문 전체를 실으면 **앞부분이 통째로 조용히 잘렸다**
+       ('수신/발신/1./2.' 가 사라지고 '1) DEM 현황' 부터 시작)
+     · 한글은 URL 인코딩되면 한 자가 9자 — 편지글만 2,839자로 표 없이도 초과
+   (참조는 잘리지 않는다. 아웃룩 참조 칸이 스크롤되는 것을 잘린 것으로 잘못 읽었다 — 2026-08-06 정정)
+   본문을 안 싣는 식으로 살려 보려 했지만, 그러면 수신·참조·제목만 채우는 셈이고
+   그건 [.eml로 내보내기] 가 본문·표서식·첨부까지 하면서 이미 다 하는 일이다
+   → **나은 점이 하나도 없으니 버튼 자체를 없애는 것이 맞다**(박해성 지적).
+   대체 경로: [.eml로 내보내기] = 본문·표서식·수신자 전원·엑셀·PDF 첨부까지 한 번에.
+             [본문 복사(서식 포함)] = 이미 열어 둔 아웃룩 창에 붙여넣을 때. */
+$('emlBtn').onclick=()=>{
+  if(!MODEL) return;
+  const blob=new Blob([buildEml()],{type:'message/rfc822'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`${PERIOD.curM} DEM 및 일반관리비 보고.eml`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+/* ---------- 본문 복사(서식 포함) ---------- */
+$('copyBtn').onclick=async ()=>{
+  const html=$('body').innerHTML, text=$('body').innerText;
+  try{
+    await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+    $('copyBtn').textContent='복사됨 ✓'; setTimeout(()=>$('copyBtn').textContent='본문 복사(서식 포함)',1500);
+  }catch(_){ const r=document.createRange(); r.selectNode($('body')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); }
+};
+
+/* ---------- 생성 버튼 ---------- */
+$('genBtn').onclick=async ()=>{
+  const y=+$('fyYear').value, m=+$('fyMonth').value, thr=num($('thr').value)||10000;
+  const p=periods(y,m);
+  const btn=$('genBtn'), msg=$('msg');
+  btn.disabled=true; msg.className='fb-msg wait'; msg.textContent='불러오는 중… (3개월)';
+  try{
+    await Promise.all([loadRoster(),loadHistory()]);
+    const [demS,demH,gacS,gacH,expN,gacN]=await Promise.all([
+      fetchDEM('SNKO',p.from,p.to), fetchDEM('HALK',p.from,p.to),
+      fetchGAC('SNKO',p.prev2M,p.curM), fetchGAC('HALK',p.prev2M,p.curM),
+      loadNotes('../expense/notes.php'), loadNotes('../gac/notes.php')
+    ]);
+    AI=null; AI_APPLIED={leads:{},items:{}}; OV_NOTES={};
+    GAC_DROPPED=0; GAC_FX_FIXED=0; GAC_FX_UNKNOWN=new Set();
+    MODEL=buildModel([...demS,...demH],[...gacS,...gacH],expN,gacN,p,thr);
+    PERIOD=p;
+    $('out').style.display=''; $('help').style.display='none';
+    renderAll();
+    const nBase=[...MODEL.demR,...MODEL.gacR].filter(o=>o.base).length;
+    msg.className='fb-msg ok';
+    msg.textContent=`✔ DEM ${MODEL.demR.length}지역 · 일반관리 ${MODEL.gacR.length}지역 · 기저효과 후보 ${nBase}건 · 히스토리 ${HISTORY.length}개월`
+      +(GAC_FX_FIXED?` · 환율 100단위 통화 ${GAC_FX_FIXED}행 보정(JPY·IDR·VND)`:'')
+      +(GAC_DROPPED?` · 항목명 없는 행 ${GAC_DROPPED}건 제외`:'');
+    if(GAC_FX_UNKNOWN.size){        // 처음 보는 통화 = 100단위 호가일 수 있으니 사람이 확인해야 한다
+      msg.className='fb-msg err';
+      msg.textContent+=` — ⚠처음 보는 통화 ${[...GAC_FX_UNKNOWN].join('·')}: 환율이 100단위 호가인지 확인 필요`;
+    }
+  }catch(err){
+    msg.className='fb-msg err'; msg.textContent='실패: '+err.message+' (사내 서버에서 실행해야 SVMS 조회가 됩니다)';
+  }finally{ btn.disabled=false; }
+};
+</script>
+</body>
+</html>

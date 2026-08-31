@@ -1,0 +1,479 @@
+{
+  "members": [
+    {
+      "id": "m_0",
+      "name": "송국환",
+      "admin": false,
+      "inactive": false,
+      "agencies": [
+        "03B",
+        "03K",
+        "02N",
+        "03C",
+        "024",
+        "025",
+        "02E",
+        "02U",
+        "03U",
+        "101",
+        "319",
+        "C07",
+        "C03",
+        "C05",
+        "C56",
+        "S21",
+        "W04"
+      ]
+    },
+    {
+      "id": "m_1",
+      "name": "고준영",
+      "admin": false,
+      "inactive": false,
+      "agencies": [
+        "020",
+        "021",
+        "022",
+        "023",
+        "026",
+        "027",
+        "073",
+        "333",
+        "C01",
+        "C02",
+        "C04",
+        "C10",
+        "S11",
+        "W33"
+      ]
+    },
+    {
+      "id": "m_2",
+      "name": "박정욱",
+      "admin": false,
+      "inactive": false,
+      "agencies": [
+        "05B",
+        "028",
+        "029",
+        "131",
+        "241",
+        "160",
+        "410",
+        "601",
+        "307",
+        "W02",
+        "C08",
+        "J01",
+        "S16",
+        "R01",
+        "W06"
+      ]
+    },
+    {
+      "id": "m_3",
+      "name": "박해성",
+      "admin": true,
+      "inactive": false,
+      "agencies": [
+        "02H",
+        "05J",
+        "05L",
+        "050",
+        "082",
+        "061",
+        "190",
+        "323",
+        "501",
+        "C09",
+        "S12",
+        "S13",
+        "S20",
+        "S17",
+        "S18",
+        "S22",
+        "W07"
+      ]
+    }
+  ],
+  "agencies": [
+    {
+      "code": "03B",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD. GUANGZHOU BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "03K",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD NINGBO BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "02N",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO.,LTD. NANJING BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "03C",
+      "name": "SINOKOR MERCHANT MARINE(CHINA) CO., LTD. SHENZHEN BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "024",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD QINGDAO BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "025",
+      "name": "",
+      "comp": "SNKO",
+      "region": "청도"
+    },
+    {
+      "code": "02U",
+      "name": "",
+      "comp": "SNKO",
+      "region": "청도"
+    },
+    {
+      "code": "03U",
+      "name": "",
+      "comp": "SNKO",
+      "region": "청도"
+    },
+    {
+      "code": "02E",
+      "name": "",
+      "comp": "SNKO",
+      "region": "중국 (남경·난통·타이창·장가항)"
+    },
+    {
+      "code": "101",
+      "name": "SINOKOR VIETNAM CO.,LTD",
+      "comp": "SNKO",
+      "region": "베트남"
+    },
+    {
+      "code": "319",
+      "name": "AITKEN SPENCE SHIPPING LTD. (콜롬보 대리점)",
+      "comp": "SNKO",
+      "region": "콜롬보"
+    },
+    {
+      "code": "020",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD.",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "021",
+      "name": "CHINA MARINE SHIPPING AGENCY SHANGHAI CO., LTD (상해 대리점)",
+      "comp": "SNKO",
+      "region": "상해"
+    },
+    {
+      "code": "022",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD. TIANJIN BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "023",
+      "name": "SINOTRANS NORTH CHINA CONTAINER COMPANY (천진 대리점)",
+      "comp": "SNKO",
+      "region": "천진"
+    },
+    {
+      "code": "026",
+      "name": "SINOKOR MERCHANT MARINE(CHINA)CO.,LTD. DALIAN BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "027",
+      "name": "CHINA MARINE SHIPPING AGENCY LIAONING CO., LTD. (대련 대리점)",
+      "comp": "SNKO",
+      "region": "대련"
+    },
+    {
+      "code": "073",
+      "name": "PT. SKR INTERNASIONAL",
+      "comp": "SNKO",
+      "region": "인도네시아"
+    },
+    {
+      "code": "333",
+      "name": "SINOKOR MIDDLE EAST SHIPPING LLC",
+      "comp": "SNKO",
+      "region": "중동"
+    },
+    {
+      "code": "05B",
+      "name": "GLOBE LINK ASSOCIATES LTD. (방글라데시 대리점)",
+      "comp": "SNKO",
+      "region": "방글라데시"
+    },
+    {
+      "code": "028",
+      "name": "SINOKOR MERCHANT MARINE (CHINA) CO., LTD WEIHAI BRANCH",
+      "comp": "SNKO",
+      "region": "중국"
+    },
+    {
+      "code": "029",
+      "name": "SINOTRANS SHANDONG WEIHAI CO., LTD. (위해 대리점)",
+      "comp": "SNKO",
+      "region": "위해"
+    },
+    {
+      "code": "131",
+      "name": "SINOKOR HONGKONG CO., LTD.",
+      "comp": "SNKO",
+      "region": "홍콩"
+    },
+    {
+      "code": "241",
+      "name": "SINOKOR SEIHON CO., LTD",
+      "comp": "SNKO",
+      "region": ""
+    },
+    {
+      "code": "160",
+      "name": "SINOKOR MALAYSIA SDN BHD",
+      "comp": "SNKO",
+      "region": "말레이시아"
+    },
+    {
+      "code": "410",
+      "name": "SINOKOR RUS., LLC",
+      "comp": "SNKO",
+      "region": "러시아"
+    },
+    {
+      "code": "601",
+      "name": "TIERRAMARAIRE, S.A (멕시코 대리점)",
+      "comp": "SNKO",
+      "region": "멕시코"
+    },
+    {
+      "code": "307",
+      "name": "Diamond Shipping Services Pvt.Ltd (파키스탄 카라치 대리점)",
+      "comp": "SNKO",
+      "region": "파키스탄 카라치"
+    },
+    {
+      "code": "02H",
+      "name": "SOUTH CHINA SHIPPING(HK)LTD(SCS) (산터우 대리점)",
+      "comp": "SNKO",
+      "region": "산터우"
+    },
+    {
+      "code": "05J",
+      "name": "BRANCH OF PHUOC LONG PORT COMPANY LIMITED (캄보디아 대리점)",
+      "comp": "SNKO",
+      "region": "캄보디아"
+    },
+    {
+      "code": "05L",
+      "name": "MARVELOUS WANDER SHIPPING COMPANY LIMITED. (미얀마 대리점)",
+      "comp": "SNKO",
+      "region": "미얀마"
+    },
+    {
+      "code": "050",
+      "name": "GLOBAL TRANSPORTATION CORPORATION (대만 대리점)",
+      "comp": "SNKO",
+      "region": "대만"
+    },
+    {
+      "code": "082",
+      "name": "SIMBA LOGISTICS INC., (필리핀 대리점)",
+      "comp": "SNKO",
+      "region": "필리핀"
+    },
+    {
+      "code": "061",
+      "name": "SINOKOR SINGAPORE PTE LTD",
+      "comp": "SNKO",
+      "region": "싱가포르"
+    },
+    {
+      "code": "190",
+      "name": "SINOKOR MERCHANT MARINE(THAILAND) CO., LTD.",
+      "comp": "SNKO",
+      "region": "태국"
+    },
+    {
+      "code": "323",
+      "name": "SINOKOR INDIA PVT. LTD.",
+      "comp": "SNKO",
+      "region": "인도"
+    },
+    {
+      "code": "501",
+      "name": "MLH GEMI ACENTELIGI A.S. (터키 대리점)",
+      "comp": "SNKO",
+      "region": "터키"
+    },
+    {
+      "code": "C07",
+      "name": "HEUNG A LINE(CHINA) CO., LTD SHENZHEN BRANCH",
+      "comp": "HALK",
+      "region": "중국"
+    },
+    {
+      "code": "C03",
+      "name": "HEUNG A LINE(CHINA) CO., LTD QINGDAO BRANCH",
+      "comp": "HALK",
+      "region": "중국"
+    },
+    {
+      "code": "C05",
+      "name": "HEUNG A LINE (CHINA) CO., LTD. XIAMEN BRANCH",
+      "comp": "HALK",
+      "region": "중국"
+    },
+    {
+      "code": "C56",
+      "name": "",
+      "comp": "HALK",
+      "region": "닝보"
+    },
+    {
+      "code": "S21",
+      "name": "HEUNG- A SHIPPING VIETNAM CO.,LTD",
+      "comp": "HALK",
+      "region": "베트남"
+    },
+    {
+      "code": "W04",
+      "name": "SHARAF SHIPPING AGENCY (PVT) LTD (스리랑카 대리점)",
+      "comp": "HALK",
+      "region": "스리랑카"
+    },
+    {
+      "code": "C01",
+      "name": "HEUNG A LINE(CHINA) CO., LTD",
+      "comp": "HALK",
+      "region": "중국"
+    },
+    {
+      "code": "C02",
+      "name": "HEUNG A LINE(CHINA)CO., LTD. TIANJIN BRANCH",
+      "comp": "HALK",
+      "region": "중국"
+    },
+    {
+      "code": "C04",
+      "name": "CHINA OCEAN SHIPPING AGENCY CO.,LTD. DALIAN (대련 대리점)",
+      "comp": "HALK",
+      "region": "대련"
+    },
+    {
+      "code": "C10",
+      "name": "CHINA MARINE SHIPPING AGENCY LIAONING CO., LTD (대련 대리점)",
+      "comp": "HALK",
+      "region": "대련"
+    },
+    {
+      "code": "S11",
+      "name": "PT HEUNGA LINE INTERNATIONAL",
+      "comp": "HALK",
+      "region": ""
+    },
+    {
+      "code": "W33",
+      "name": "SINOKOR MIDDLE EAST SHIPPING LLC - HA DIVISION",
+      "comp": "HALK",
+      "region": "중동"
+    },
+    {
+      "code": "W02",
+      "name": "GP SHIPPING LINES LTD. (방글라데시 대리점)",
+      "comp": "HALK",
+      "region": "방글라데시"
+    },
+    {
+      "code": "C08",
+      "name": "KONG HING AGENCY LIMITED (홍콩 대리점)",
+      "comp": "HALK",
+      "region": "홍콩"
+    },
+    {
+      "code": "J01",
+      "name": "SINOKOR SEIHON CO., LTD - HA DIVISION",
+      "comp": "HALK",
+      "region": ""
+    },
+    {
+      "code": "S16",
+      "name": "HEUNG-A (M) SDN BHD",
+      "comp": "HALK",
+      "region": ""
+    },
+    {
+      "code": "R01",
+      "name": "SINOKOR RUS., LLC",
+      "comp": "HALK",
+      "region": "러시아"
+    },
+    {
+      "code": "W06",
+      "name": "SEA WORLD (SMC-PVT.) LTD. (파키스탄 대리점)",
+      "comp": "HALK",
+      "region": "파키스탄"
+    },
+    {
+      "code": "C09",
+      "name": "CHINA OCEAN SHIPPING CO.,LTD. DANDONG (단동 대리점)",
+      "comp": "HALK",
+      "region": "단동"
+    },
+    {
+      "code": "S12",
+      "name": "CSKHA LINES CO.,LTD. (캄보디아 대리점)",
+      "comp": "HALK",
+      "region": "캄보디아"
+    },
+    {
+      "code": "S13",
+      "name": "GOLDEN FAITH (SERVICE) CO., LTD. (미얀마 대리점)",
+      "comp": "HALK",
+      "region": "미얀마"
+    },
+    {
+      "code": "S20",
+      "name": "STRONG MARITIME CORPORATION (대만 대리점)",
+      "comp": "HALK",
+      "region": "대만"
+    },
+    {
+      "code": "S17",
+      "name": "WALLEM PHILIPPINES SHIPPING, INC. (필리핀 대리점)",
+      "comp": "HALK",
+      "region": "필리핀"
+    },
+    {
+      "code": "S18",
+      "name": "HEUNG-A(S'PORE) PTE LTD",
+      "comp": "HALK",
+      "region": ""
+    },
+    {
+      "code": "S22",
+      "name": "HEUNG A LINE (THAILAND) CO., LTD.",
+      "comp": "HALK",
+      "region": "태국"
+    },
+    {
+      "code": "W07",
+      "name": "SINOKOR INDIA PVT. LTD. - HA DIVISION",
+      "comp": "HALK",
+      "region": "인도"
+    }
+  ]
+}

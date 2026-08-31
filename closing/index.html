@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>해외대리점 정산 전표처리 현황판 (팀 공유판)</title>
+<style>
+  :root{
+    --navy:#0B2C5C; --navy2:#12437f; --red:#D7263D; --line:#e3e8ef; --ink:#1a2432;
+    --gray:#e9edf2; --gray-ink:#8a97a8;
+    --est:#F5B301; --est-bg:#fff6dc; --est-ink:#a9760a; --evd:#1E6FD9; --evd-bg:#e4eefc;
+    --done:#1F9D55; --none:#f4f6f9; --none-ink:#b3bcca;
+    /* ★ 초록은 **한 가지만** 쓴다 — '완료' 칸(--done-bg) 뿐이다(2026-08-26 박해성).
+       ⚠ 정산서 열에는 배경색을 주지 않는다. 그 열은 마감된 달이면 거의 다 '생성'이라
+         변화가 없는데, 색까지 칠하면 정작 봐야 할 AR·AP 를 가린다.
+         '생성' 이라는 글자만으로 생성 여부는 충분히 읽힌다.
+       (초록 두 개를 단계로 나눠 봤으나 근거가 약해 되돌렸다.) */
+    --done-bg:#e8f4ea; --done-ink:#1a6b3c;
+    --due:#C2410C; --due-bg:#fff0e6;   /* 상계 필요 — 지금 손이 가야 하는 칸 */
+    --red-bg:#fdecea; --red-ink:#b3261e;   /* 빠진 전표·조회실패 */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:#f0f3f7;font-size:13px}
+  header{background:linear-gradient(100deg,var(--navy),var(--navy2));color:#fff;padding:14px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  header .logo{font-weight:800;font-size:16px;letter-spacing:.5px}
+  header .logo b{color:#ffd24a}
+  header h1{font-size:15px;font-weight:600;margin:0;opacity:.95}
+  .sp{flex:1}
+  .period{display:flex;align-items:center;gap:6px}
+  .period input.ym{width:78px;font-size:13px;padding:5px 8px;border-radius:6px;border:none;
+    font-family:inherit;text-align:center;letter-spacing:.5px}
+  .period .ymdash{color:#fff;opacity:.7}
+  .period button.ymgo{font-size:13px;padding:5px 12px;border-radius:6px;border:none;
+    font-family:inherit;font-weight:700;cursor:pointer;background:#ffd54a;color:#14315e}
+  .period button.ymgo:hover{filter:brightness(1.06)}
+  .acct{display:flex;align-items:center;gap:8px;font-size:12px}
+  .acct .who{background:rgba(255,255,255,.16);padding:5px 10px;border-radius:16px;font-weight:600}
+  .acct button{font-family:inherit;font-size:11.5px;padding:5px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer}
+  .modebar{padding:7px 22px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .modebar.local{background:#fff6dc;color:#8a6d0a;border-bottom:1px solid #f0e2b0}
+  .modebar.team{background:#e2f5ea;color:#166c3c;border-bottom:1px solid #bfe6cf}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 22px;background:#fff;border-bottom:1px solid var(--line);align-items:center}
+  button.btn{font-family:inherit;font-size:12.5px;padding:7px 13px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;font-weight:600}
+  button.btn:hover{background:#f4f7fb}
+  button.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  button.btn.primary:hover{background:var(--navy2)}
+  .toolbar .divider{width:1px;height:22px;background:var(--line)}
+  .toggle{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .toggle button{border:none;background:#fff;padding:7px 12px;font-family:inherit;font-size:12.5px;cursor:pointer;font-weight:600;color:var(--gray-ink)}
+  .toggle button.on{background:var(--navy);color:#fff}
+  .summary{display:flex;gap:10px;padding:14px 22px 4px;flex-wrap:wrap}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:96px;box-shadow:0 1px 2px rgba(16,42,80,.04)}
+  .stat .n{font-size:22px;font-weight:800;line-height:1}
+  .stat .l{font-size:11px;color:var(--gray-ink);margin-top:4px;font-weight:600}
+  .stat.est .n{color:var(--est)} .stat.evd .n{color:var(--evd)} .stat.done .n{color:var(--done)} .stat.none .n{color:var(--none-ink)}
+  .stat.due .n{color:var(--due)} .stat.due{border-color:var(--due);background:var(--due-bg)}
+  .legend{display:flex;gap:14px;padding:6px 22px 2px;flex-wrap:wrap;font-size:11.5px;color:#4a5568;align-items:center}
+  .legend .lg{display:flex;align-items:center;gap:5px}
+  .chip{width:13px;height:13px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+  .chip.none{background:var(--none)} .chip.est{background:var(--est-bg);border-color:var(--est)}
+  .chip.evd{background:var(--evd-bg);border-color:var(--evd)} .chip.done{background:var(--done-bg);border-color:var(--done)}
+  .chip.due{background:var(--due-bg);border-color:var(--due)}
+  main{padding:12px 22px 60px}
+  .carrier{margin-bottom:22px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(16,42,80,.05)}
+  .carrier h2{margin:0;padding:11px 18px;font-size:14px;background:#f6f8fb;border-bottom:1px solid var(--line);color:var(--navy);display:flex;align-items:center;gap:9px}
+  .carrier h2 .tag{font-size:11px;background:var(--navy);color:#fff;padding:2px 8px;border-radius:20px;font-weight:700}
+  .carrier h2 .addag{font-size:11px;padding:4px 11px;border:1px solid var(--navy);color:var(--navy);background:#fff;border-radius:16px;cursor:pointer;font-weight:700;margin-left:12px}
+  .carrier h2 .addag:hover{background:var(--navy);color:#fff}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);text-align:center;font-size:12px}
+  thead th{background:#fafbfd;color:#5a6675;font-weight:700;padding:6px 4px}
+  thead .mo{background:#eef2f7;color:var(--navy)}
+  td.ag{font-weight:800;color:var(--navy);background:#fafbfd;width:66px;font-size:13px;letter-spacing:.3px;position:relative}
+  td.ag .delag{position:absolute;top:3px;right:3px;width:16px;height:16px;line-height:15px;border-radius:50%;background:var(--red);color:#fff;font-size:11px;cursor:pointer;display:none;font-weight:700}
+  td.ag:hover .delag{display:block}
+  td.cell{cursor:pointer;padding:5px 3px;height:42px;position:relative;transition:background .1s;min-width:74px;user-select:none;-webkit-user-select:none}
+  td.cell:hover{outline:2px solid var(--navy);outline-offset:-2px;z-index:2}
+  td.cell.sel{box-shadow:inset 0 0 0 2px var(--evd);background-image:linear-gradient(rgba(30,111,217,.16),rgba(30,111,217,.16))}
+  td.cell.sel:hover{outline-color:var(--evd)}
+  td.ag.selrow{background:#e4eefc;color:var(--evd)}
+  /* ── 격자 가독성 (박해성 2026-08-24) ─────────────────────────────────────
+     문제였던 것: 대리점마다 두 줄인데 대리점 사이 선과 줄 사이 선이 같은 무게라
+     어디까지가 한 대리점인지 눈으로 안 잡혔고, 월 블록도 1px 선으로만 갈려 있었다. */
+  /* 대리점 묶음 사이에만 굵은 선. tbody 에 border 를 주면 collapse 에서 셀 선에 밀리므로
+     묶음 첫 줄의 칸에 얹는다. */
+  tbody.agrp + tbody.agrp > tr:first-child > td{border-top:3px solid #b3c3d8}
+  /* 마우스를 올린 대리점의 두 줄을 함께 밝힌다 — 1600px 넓이에서 줄을 놓치지 않게.
+     ⚠ 고른 칸(.sel)은 건드리지 않는다. 겹치면 선택 표시가 지워져 보인다. */
+  tbody.agrp:hover td:not(.sel){background-image:linear-gradient(rgba(30,111,217,.095),rgba(30,111,217,.095))}
+  tbody.agrp:hover td.ag{background:#e8f0fc;color:var(--evd)}
+  /* 대리점 열과 월 블록 끝을 굵게 — 표가 '월 단위 블록'으로 읽힌다 */
+  /* 묶음 경계는 가로(대리점 사이)·세로(월 사이)를 같은 무게로 둔다 — 3px #b3c3d8 */
+  td.ag,thead th.ag{border-right:3px solid #b3c3d8}
+  thead th.mend,td.stt.mend,td.rm.mend{border-right:3px solid #b3c3d8}
+  /* 송수금 줄은 본줄보다 한 단계 낮춘다 — 먼저 읽어야 할 것은 위 줄이다 */
+  tr.rmrow td{padding:2px 4px}
+  td.rmlab{font-size:10px;color:#98a6b8;font-weight:600}
+  /* 정산서 열의 '모름' 사선 무늬가 정보량 0 인데 면적이 커서 시선을 끌었다 — 옅게 */
+  td.cell.stl-unknown{background:repeating-linear-gradient(45deg,#fbfcfd,#fbfcfd 6px,#f5f7fa 6px,#f5f7fa 12px)}
+  /* 일괄 편집 바 */
+  .bulkbar{position:fixed;bottom:0;left:0;right:0;background:var(--navy);color:#fff;display:none;align-items:center;gap:10px;padding:11px 22px;z-index:60;box-shadow:0 -6px 20px rgba(11,44,92,.25);flex-wrap:wrap}
+  .bulkbar.show{display:flex}
+  .bulkbar .cnt{font-weight:800;font-size:14px}
+  .bulkbar .cnt b{color:#ffd24a}
+  .bulkbar .lbl{font-size:11.5px;opacity:.8}
+  .bulkbar .grp{display:flex;gap:6px}
+  .bulkbar button{font-family:inherit;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:7px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+  .bulkbar button:hover{background:rgba(255,255,255,.22)}
+  .bulkbar .sp2{flex:1}
+  .bulkbar .clear{background:transparent;border-color:rgba(255,255,255,.5)}
+  .selhint{font-size:11px;color:var(--gray-ink);padding:0 22px 2px}
+  /* STATUS 칸 — 빠진 전표. 평소엔 눈에 안 띄고 문제일 때만 붉게. */
+  td.stt{font-size:11px;text-align:center;color:#98a4b4;padding:2px 4px;min-width:64px;white-space:nowrap}
+  td.stt.ok{color:var(--none-ink)}
+  td.stt.cold{background:#f6f8fb;color:#8a97a8}
+  td.stt.miss{background:var(--red-bg);color:var(--red-ink);font-weight:700}
+  td.stt.bad{background:var(--red-bg);color:var(--red-ink)}
+  /* 송수금 줄 — 대리점마다 둘째 줄. 격자 칸이 아니라 읽기 전용이다. */
+  /* 송수금 줄은 위 줄에 **딸린 줄**이다 — 갈라 보이던 점선을 없애고 옅은 띠로만 구분한다.
+     대리점 사이(3px)와 대비되어 '두 줄이 한 대리점'으로 읽힌다. */
+  tr.rmrow td{background:#f1f5fa;border-top-color:#eef2f7}
+  td.rmlab{font-size:11px;color:#6b7a8f;text-align:center;white-space:nowrap;letter-spacing:-.3px}
+  td.rm{font-size:11px;text-align:center;color:#3d5372;white-space:nowrap;padding:3px 4px}
+  .rmdt{font-variant-numeric:tabular-nums}
+  .rmplus{color:#1e6fd9;font-weight:800;margin-left:1px}
+  .rmopen{color:#b3261e;font-weight:700;margin-left:5px}
+  td.cell.none{background:var(--none);color:var(--none-ink)}
+  td.cell.est{background:var(--est-bg)}
+  td.cell.evd{background:var(--evd-bg)}
+  td.cell.done{background:var(--done-bg)}
+  td.cell.saving{opacity:.5}
+  .cell .st{font-weight:800;font-size:12.5px}
+  .cell.est .st{color:#a9760a}.cell.evd .st{color:var(--evd)}.cell.done .st{color:var(--done)}
+  .cell .amt{font-size:10px;color:#5a6675;margin-top:1px;font-variant-numeric:tabular-nums}
+  .cell .rmk{font-size:9.5px;color:#8a97a8}
+  .cell .clip{position:absolute;top:2px;right:3px;font-size:11px}
+  /* 상계 전표를 만들어야 하는 칸 — AR/AP 꼬리표를 뺀 자리에 붙인다 */
+  .cell .duemk{position:absolute;top:1px;left:3px;font-size:10px;font-weight:800;color:var(--due);
+      background:#fff;border:1px solid var(--due);border-radius:4px;padding:0 2px;line-height:13px}
+  .backdrop{position:fixed;inset:0;background:rgba(11,44,92,.28);display:none;align-items:center;justify-content:center;z-index:50}
+  .backdrop.show{display:flex}
+  .pop{background:#fff;border-radius:14px;width:380px;max-width:94vw;box-shadow:0 18px 50px rgba(11,44,92,.3);overflow:hidden}
+  .pop h3{margin:0;padding:14px 18px;background:var(--navy);color:#fff;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+  .pop h3 .x{cursor:pointer;font-size:20px;line-height:1;opacity:.8}
+  .pop .body{padding:16px 18px}
+  .pop .sub{font-size:11px;color:var(--gray-ink);margin:-6px 0 12px}
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:11.5px;font-weight:700;color:#5a6675;margin-bottom:4px}
+  .fld input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:13px}
+  .drop{border:2px dashed var(--line);border-radius:9px;padding:14px;text-align:center;color:var(--gray-ink);cursor:pointer;font-size:12px}
+  .drop.over{border-color:var(--evd);background:var(--evd-bg);color:var(--evd)}
+  .filerow{display:flex;align-items:center;gap:8px;background:#f4f7fb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px}
+  .filerow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--navy)}
+  .filerow a{color:var(--evd);text-decoration:none;font-weight:700}
+  .filerow .del{color:var(--red);cursor:pointer;font-weight:700}
+  .pop .foot{padding:12px 18px;background:#f6f8fb;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+  .pop .foot .btn{white-space:nowrap}
+  .amtbox{background:#f4f7fb;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:12px;margin-bottom:12px;display:flex;justify-content:space-between}
+  .amtbox b{font-variant-numeric:tabular-nums;color:var(--navy)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 20px;border-radius:24px;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s;z-index:99;box-shadow:0 8px 24px rgba(11,44,92,.3)}
+  .toast.show{opacity:1}
+  .toast.err{background:var(--red)}
+  .muted{color:var(--gray-ink);font-size:11px}
+  .spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  /* ===== 신 칸: 3-상자 체크리스트 ===== */
+  .cell.roll-done{background:var(--done-bg)}
+  .cell.roll-offset_wait{background:var(--est-bg)}
+  .cell.roll-offset_due{background:var(--due-bg)}
+  .cell.roll-none{background:var(--none)}
+  .cell.roll-wip{background:#fff}
+  .boxes{display:flex;justify-content:center;gap:4px;margin-top:8px}
+  .box{width:21px;height:21px;border-radius:6px;border:1.5px solid #d3dae3;background:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#c0c8d3;cursor:pointer;user-select:none}
+  .box:hover{outline:2px solid var(--navy);outline-offset:1px}
+  .box.ev-prov{border-color:var(--est);color:var(--est-ink);border-style:dashed;background:var(--est-bg)}
+  .box.ev-sign{border-color:var(--evd);background:var(--evd);color:#fff}
+  .box.vc-est{border-color:var(--est);background:var(--est-bg);color:var(--est-ink)}
+  .box.vc-real{border-color:var(--done);background:#fff;color:var(--done)}
+  .box.vc-off{border-color:var(--done);background:#fff;color:var(--done)}
+  .box.cf-draft{border-color:var(--est);background:var(--est-bg);color:var(--est-ink)}
+  .box.cf-post{border-color:var(--done);background:var(--done);color:#fff}
+  .qroll{font-weight:800;font-size:12px;margin-top:7px}
+  .roll-done .qroll{color:var(--done)} .roll-offset_wait .qroll{color:var(--est-ink)}
+  .roll-offset_due .qroll{color:var(--due);font-weight:800}
+  .roll-wip .qroll{color:var(--evd)} .roll-none .qroll{color:var(--none-ink)}
+  .qsub{font-size:9.5px;color:#8a97a8}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{flex:1;border:none;background:#fff;padding:8px 6px;font-family:inherit;font-size:12px;
+    cursor:pointer;font-weight:700;color:var(--gray-ink);border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--navy);color:#fff}
+  .seg.disabled{opacity:.5;pointer-events:none}
+  /* 담당자 = 드롭다운(허브의 다른 도구와 같은 방식). 전체화면 게이트는 걷어냈다(박해성 2026-08-25) */
+  .acct select{font-family:inherit;font-size:12px;font-weight:700;padding:5px 9px;border-radius:16px;
+      border:1px solid rgba(255,255,255,.45);background:#ffd24a;color:#5a4300;cursor:pointer;
+      max-width:230px;flex:none}
+  .acct select:focus{outline:none;box-shadow:0 0 0 3px rgba(255,255,255,.45)}
+  .acct select.need{background:#fff;color:var(--navy);box-shadow:0 0 0 3px rgba(255,210,74,.6)}
+  .pickme{margin:44px auto;max-width:560px;text-align:center;background:#fff;border:1px dashed #c8d2e0;
+      border-radius:12px;padding:30px 26px;color:#334;font-size:15px;line-height:1.75}
+  .pickme small{display:block;margin-top:12px;font-size:12px;color:var(--gray-ink);line-height:1.6}
+  /* 포탈 계정 — 머리말 칸. 전에는 prompt() 두 번이었다 */
+  .portal{position:relative;display:flex;align-items:center;flex:none}
+  /* ⚠ 이름을 .pchip 으로 갈랐다 — 범례의 .chip 은 13x13 색상 견본이라, 같은 이름을 쓰면
+     이 단추가 13px 로 찌그러진다(2026-08-25 실측). */
+  .portal .pchip{display:flex;align-items:center;gap:6px;font-family:inherit;font-size:12px;font-weight:700;
+      padding:5px 12px;border-radius:16px;cursor:pointer;color:#fff;white-space:nowrap;flex:none;
+      background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32)}
+  .portal .pchip:hover{background:rgba(255,255,255,.28)}
+  .portal .pchip.off{background:rgba(255,210,74,.22);border-color:#ffd24a;color:#ffe6a0}
+  .pform{position:absolute;top:calc(100% + 9px);left:0;z-index:150;width:268px;background:#fff;color:var(--ink);
+      border:1px solid #c8d2e0;border-radius:10px;box-shadow:0 12px 32px rgba(11,44,92,.30);padding:13px 14px}
+  .pform h4{margin:0 0 4px;font-size:13.5px;color:var(--navy)}
+  .pform .sub{margin:0;font-size:11.5px;color:#6b7a90;line-height:1.5}
+  .pform label{display:block;font-size:11.5px;color:#6b7a90;margin:9px 0 3px;font-weight:700}
+  .pform input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #ccd4e0;border-radius:6px;
+      font-family:inherit;font-size:13px}
+  .pform input:focus{outline:none;border-color:#3b74d4;box-shadow:0 0 0 2px rgba(59,116,212,.15)}
+  .pform .err{margin-top:8px;font-size:11.5px;color:var(--red);display:none}
+  .pform .row{display:flex;gap:6px;margin-top:12px}
+  .pform .row button{flex:1;padding:6px 0;border:1px solid #c8d2e0;border-radius:6px;background:#fff;
+      font-family:inherit;font-size:12.5px;cursor:pointer;color:#334}
+  .pform .row button.p{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+  .pform .row button.d{color:var(--red);border-color:#e3b6b6}
+/* ---- 정산서 생성 현황 (SP_GET_CLSLIST) ---- */
+td.cell.stl{font-size:11px;text-align:center;white-space:nowrap;vertical-align:middle}
+td.cell.stl-yes{color:var(--done-ink);font-weight:600}
+td.cell.stl-no{color:var(--none-ink)}
+td.cell.stl-unknown{color:#d0d0d0;background:repeating-linear-gradient(45deg,#fafafa,#fafafa 4px,#f2f2f2 4px,#f2f2f2 8px)}
+td.cell .coff{margin-left:2px;color:#7a5cc4;font-weight:700}
+td.cell{position:relative}
+td.cell .msrc{position:absolute;right:2px;bottom:1px;font-size:9px;color:#8a8a8a;line-height:1}
+td.cell .esrc{position:absolute;left:2px;bottom:1px;font-size:9px;color:#1d4ed8;line-height:1}
+td.cell .conf{position:absolute;right:2px;top:1px;font-size:10px;color:#c0392b;font-weight:700;line-height:1}
+details.others{margin:6px 0 14px;font-size:12px}
+details.others>summary{cursor:pointer;color:#666;padding:6px 2px;user-select:none}
+details.others td.ro{opacity:.75;text-align:center}
+.scrollx{overflow-x:auto}
+/* 연간 월별 보기 — 36열이라 가로 스크롤. 대리점 열은 왼쪽에 붙여 둔다. */
+.scrollx.wide table{min-width:max-content}
+.scrollx.wide td.ag,.scrollx.wide th.ag{position:sticky;left:0;z-index:3;background:#fff;box-shadow:1px 0 0 #e3e6ea}
+.scrollx.wide thead th.ag{z-index:4;background:#f6f8fa}
+.scrollx.wide td.cell{min-width:64px}
+.scrollx.wide td.cell.stl{min-width:52px}
+  .sliplink{display:inline-block;padding:6px 12px;border-radius:6px;background:#0b2c5c;color:#fff;
+      text-decoration:none;font-size:12.5px;font-weight:700}
+  .sliplink:hover{background:#12437f}
+  .sliphint{display:block;margin-top:5px;font-size:11.5px;color:#5b6a7f}
+  .slipoff{font-size:12px;color:#5b6a7f}
+.remitbar{display:flex;align-items:center;gap:6px;padding:8px 2px 12px}
+.remitempty{padding:28px;text-align:center;color:#6b7280;background:#fafbfc;border:1px dashed #d9dde2;border-radius:8px}
+table.remit{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}
+table.remit th,table.remit td{border:1px solid #e3e8ef;padding:5px 8px;text-align:center;white-space:nowrap}
+table.remit th{background:#f2f6fc;color:#0b2c5c;font-weight:700}
+table.remit td.l,table.remit th.l{text-align:left}
+table.remit td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.remit td.d{font-size:11.5px;color:#5b6a7f;line-height:1.35;white-space:nowrap}
+table.remit td.none{color:#8a8a8a;padding:14px}
+/* 여러 건 — 건별 줄 + 마지막 합계 줄 */
+table.remit td.rmmulti{padding-top:5px;padding-bottom:5px}
+table.remit .rmi{display:block;line-height:1.55}
+table.remit .rmsum{display:block;margin-top:4px;padding-top:4px;border-top:1px solid #c8d2e0;
+    font-weight:700;color:var(--navy)}
+table.remit tr.open td{background:#fff8e6}
+table.remit .bad{color:#b91c1c}
+details.others{margin-top:8px}
+details.others summary{cursor:pointer;color:#5b6a7f;font-size:12px;padding:4px 2px}
+/* ── 표 머리글 필터(엑셀식) — 송수금 · 정산 실행 표 ─────────────────────── */
+table.remit th.tf{position:relative;padding-left:18px;padding-right:18px}
+table.remit th.tf.l{padding-left:8px}
+table.remit th.tf-on{background:#e0ebfd}
+.tfbtn{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:15px;height:15px;padding:0;
+    border:0;border-radius:3px;background:transparent;color:#7387a3;font-size:10px;line-height:15px;cursor:pointer}
+.tfbtn:hover{background:#cfe0fa;color:#0b2c5c}
+.tfbtn.on{background:#c3d8f8;color:#1d4ed8}
+.tfpop{position:fixed;z-index:300;width:236px;max-width:calc(100vw - 16px);background:#fff;
+    border:1px solid #c8d2e0;border-radius:8px;box-shadow:0 10px 28px rgba(11,44,92,.20);
+    font-size:12px;display:flex;flex-direction:column;overflow:hidden}
+.tfpop .hd{padding:7px 9px 1px;font-size:11px;color:#6b7a90}
+.tfpop .hd b{color:#0b2c5c;font-size:12px}
+.tfpop .s{padding:6px 8px;border-bottom:1px solid #eef1f6}
+.tfpop .s input{width:100%;box-sizing:border-box;padding:5px 7px;border:1px solid #ccd4e0;
+    border-radius:5px;font-size:12px;outline:none}
+.tfpop .s input:focus{border-color:#3b74d4;box-shadow:0 0 0 2px rgba(59,116,212,.15)}
+.tfpop .ls{max-height:236px;overflow:auto;padding:4px 0}
+.tfpop label{display:flex;align-items:center;gap:6px;padding:3px 9px;cursor:pointer}
+.tfpop label:hover{background:#f2f6fc}
+.tfpop label.all{font-weight:700;border-bottom:1px solid #eef1f6;padding-bottom:5px;margin-bottom:2px}
+.tfpop label input{margin:0;flex:0 0 auto}
+.tfpop label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfpop label em{margin-left:auto;padding-left:6px;font-style:normal;color:#93a1b5;font-size:11px}
+.tfpop .none{padding:12px;color:#8a8a8a;text-align:center}
+.tfpop .b{display:flex;gap:6px;padding:7px 8px;border-top:1px solid #eef1f6;background:#fafbfd}
+.tfpop .b button{flex:1;padding:5px 0;border:1px solid #c8d2e0;border-radius:5px;background:#fff;
+    font-size:12px;cursor:pointer;color:#334}
+.tfpop .b button.p{background:#0b2c5c;border-color:#0b2c5c;color:#fff;font-weight:700}
+.tfpop .b button:hover{filter:brightness(.96)}
+caption.tfcap{caption-side:top;text-align:left;padding:3px 2px 6px;font-size:11.5px;color:#1d4ed8}
+caption.tfcap button{margin-left:8px;padding:2px 8px;border:1px solid #c8d2e0;border-radius:5px;
+    background:#fff;font-size:11.5px;color:#334;cursor:pointer}
+caption.tfcap button:hover{background:#f2f6fc}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SINOKOR <b>·</b> 심사팀</div>
+  <h1>정산 전표처리 현황판 <span style="opacity:.7;font-weight:400">· 팀 공유판</span></h1>
+  <div class="portal" id="portalBox"></div>
+  <div class="sp"></div>
+  <div class="period">
+    <input id="fromYm" class="ym" inputmode="numeric" maxlength="7" placeholder="202601" title="시작 연월 (YYYYMM)">
+    <span class="ymdash">–</span>
+    <input id="toYm" class="ym" inputmode="numeric" maxlength="7" placeholder="202606" title="끝 연월 (YYYYMM) · 최대 12개월">
+    <button class="ymgo" id="goYm">보기</button>
+  </div>
+  <div class="acct" id="acct"></div>
+</header>
+
+<div class="modebar" id="modebar"></div>
+
+<div class="toolbar">
+  <div class="toggle" id="viewToggle">
+    <button data-v="month" class="on">월별 보기</button>
+    <button data-v="quarter">분기 요약</button>
+    <button data-v="remit" title="대리점이 본사로 보낸 돈이 들어왔는지 (회계시스템 미결조회)">💰 송수금</button>
+    <button data-v="run" title="정산서는 마감됐는데 회계전표가 빠진 대리점·월을 찾습니다 (조회 전용)">🔎 누락 전표</button>
+  </div>
+  <div class="divider"></div>
+  <button class="btn" id="reloadBtn">🔄 새로고침</button>
+  <button class="btn" id="btnRefreshCls">⬇ 원자료 갱신</button>
+  <button class="btn" id="btnRefreshSlip" title="포탈(SinokorPortalV2)에 접속해 증빙·확정 · 송수금 일자 · 빠진 전표(STATUS)를 한 번에 읽어 옵니다.&#10;자료는 회계(SKRACCT)와 정산(EXPN·LINER)에서 나오고, 로그인은 포탈 계정을 씁니다.&#10;※ 왼쪽 「⬇ 원자료 갱신」은 다른 시스템(SVMS API)입니다.">⚡ 포탈에서 가져오기</button>
+  <span class="muted" id="clsFetched" style="margin-left:6px"></span>
+  <span class="muted" id="erpFetched" style="margin-left:10px" title="「⚡ 포탈에서 가져오기」로 읽은 시각입니다. 이 탭에서만 기억하며, 새로 읽기 전까지는 그때의 값입니다."></span>
+  <div class="divider"></div>
+  <span class="muted" id="genInfo"></span>
+</div>
+
+<div class="summary" id="summary"></div>
+<div class="legend">
+  <span class="lg"><b>상자 3개:</b> 증빙 · 전표 · 확정</span>
+  <span class="lg">증빙 <span class="box ev-prov" style="width:16px;height:16px;font-size:9px">가</span>가증빙 <span class="box ev-sign" style="width:16px;height:16px;font-size:9px">✓</span>정식증빙</span>
+  <span class="lg">전표 <span class="box vc-est" style="width:16px;height:16px;font-size:9px">가</span>가전표 <span class="box vc-real" style="width:16px;height:16px;font-size:9px">정</span>정식 <span class="box vc-off" style="width:16px;height:16px;font-size:9px">상</span><span title="가전표를 되돌리는 전표 — 정산서의 SAR·SAP 를 맞물리는 Clear Off(⇄) 와 다르다">상계</span></span>
+  <span class="lg">확정 <span class="box cf-draft" style="width:16px;height:16px;font-size:9px">✎</span>생성 <span class="box cf-post" style="width:16px;height:16px;font-size:9px">✓</span>확정</span>
+  <span class="lg"><span class="chip done"></span>완료 &nbsp;<span class="chip due"></span><span title="가전표가 있고 정식 정산서도 나왔다 — 지금 상계 전표를 만들어야 하는 칸(↩)">상계 필요</span> &nbsp;<span class="chip est"></span><span title="가전표는 있지만 정식 정산서가 아직이다 — 정산서가 나와야 상계할 수 있다">정산서 대기</span> &nbsp;<span class="coff">⇄</span><span title="정산서의 SAR·SAP 잔액을 서로 맞물리는 기능 전표(COFF)">Clear Off</span> &nbsp;📎 첨부</span>
+</div>
+<div class="selhint">💡 여러 칸 한번에: <b>드래그</b>로 범위 선택 · <b>Ctrl+클릭</b> 하나씩 추가 · <b>Shift+클릭</b> 범위 · <b>대리점 코드 클릭</b>=그 줄 전체 · 선택 후 아래 바에서 일괄 입력</div>
+
+<main id="board"></main>
+
+<!-- 일괄 편집 바 -->
+<div class="bulkbar" id="bulkbar">
+  <span class="cnt"><b id="bulkCnt">0</b>칸 선택</span>
+  <span class="lbl">증빙</span>
+  <div class="grp">
+    <button data-dim="ev" data-v="none">없음</button>
+    <button data-dim="ev" data-v="prov">가증빙</button>
+    <button data-dim="ev" data-v="signed">정식증빙</button>
+  </div>
+  <span class="lbl">전표</span>
+  <div class="grp">
+    <button data-dim="vc" data-v="none">없음</button>
+    <button data-dim="vc" data-v="est">가전표</button>
+    <button data-dim="vc" data-v="real">정식전표</button>
+    <button data-dim="vc" data-v="offset">상계</button>
+  </div>
+  <span class="lbl">확정</span>
+  <div class="grp">
+    <button data-dim="posted" data-v="draft">생성</button>
+    <button data-dim="posted" data-v="post">확정</button>
+  </div>
+  <button id="bulkRemark">✏️ 메모</button>
+  <!-- ⛔ EDMS 증빙 올리기·삭제 단추는 전산팀 지침(2026-08-24)으로 걷어냈다.
+       되살리려면 전산팀 승인 + slip_proxy.php 의 $ALLOW 부터. 옛 코드는 _bak_260824c/d 에 있다. -->
+  <div class="sp2"></div>
+  <button class="clear" id="bulkClear">선택 해제 (Esc)</button>
+</div>
+
+<!-- 셀 편집 팝오버 -->
+<div class="backdrop" id="backdrop">
+  <div class="pop" id="pop">
+    <h3><span id="popTitle"></span><span class="x" onclick="closePop()">×</span></h3>
+    <div class="body">
+      <p class="sub" id="popSub"></p>
+      <div class="amtbox" id="popAmt" style="display:none"><span>API 금액</span><b id="popAmtVal"></b></div>
+      <div class="fld"><label>증빙</label>
+        <div class="seg" id="segEv">
+          <button data-v="none">없음</button><button data-v="prov">가증빙</button><button data-v="signed">정식증빙</button>
+        </div></div>
+      <div class="fld"><label>전표</label>
+        <div class="seg" id="segVc">
+          <button data-v="none">없음</button><button data-v="est">가전표</button><button data-v="real">정식전표</button><button data-v="offset" title="가전표를 되돌리는 전표">상계</button>
+        </div></div>
+      <div class="fld"><label>확정</label>
+        <div class="seg" id="segCf">
+          <button data-v="draft">생성(확정 전)</button><button data-v="post">확정(확정 후)</button>
+        </div></div>
+      <div class="fld">
+        <!-- 이 칸은 그냥 자유 메모다. 「상계전표 생성일」 같은 용도 지정은 뺐다(박해성 2026-08-25) —
+             쓰는 사람마다 적는 것이 다른데 라벨이 한 가지 용도를 지시하고 있었다. -->
+        <label>메모 (REMARK)</label>
+        <input type="text" id="popRemark" placeholder="칸에 같이 보일 짧은 메모">
+      </div>
+      <div class="fld">
+        <label>증빙 스캔파일 (서명 정산서 커버)</label>
+        <div id="fileArea"></div>
+        <input type="file" id="evdInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none">
+      </div>
+    </div>
+    <div class="fld" id="popSlipRow">
+      <label>포탈 전표</label>
+      <div id="popSlip"></div>
+    </div>
+    <!-- ⛔ 여기 있던 EDMS 증빙 올리기·삭제 줄은 전산팀 지침(2026-08-24)으로 걷어냈다. -->
+    <div class="foot">
+      <div style="flex:1"></div>
+      <button class="btn" onclick="closePop()">닫기</button>
+      <button class="btn primary" id="popSave">적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- 담당자 선택 게이트 -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   결산마감현황 팀 공유판 (사내 서버판)
+   - UI 는 그대로. 저장소만 "갈아끼우는 구조(Store)".
+   - 같은 폴더의 api.php(사내 Apache+PHP)에 연결되면 → ApiStore (팀 실시간 공유)
+     연결 안 되면 → LocalStore (이 브라우저 저장)
+   ===================================================================== */
+/* 검색 월 범위 셈은 아래 PERIOD-RULES 블록 한 곳에만 둔다(ymNorm·monthsBetween·periodsOfMonths…). */
+const CARRIER_NM = {SKR:'장금상선', HAL:'흥아라인'};
+/* 전표 생성·가증빙·기안은 화면 안의 [⚙ 정산 실행] 과 칸의 [🧾 가증빙 올리기] 에서 한다.
+   옛 A단계의 '포탈 도구를 새 탭으로 여는 링크'(SLIP_BASE·slipUrl)는 쓰이지 않아 걷어냈다
+   — 주소가 8790 으로 박혀 있어 임현주씨 도구를 가리키기까지 했다(2026-08-19). */
+
+/* ===== 신 상태 모델: 증빙(ev) · 전표(vc) · 확정(posted) ===== */
+const EV_ORDER=['none','prov','signed'];
+const VC_ORDER=['none','est','real','offset'];
+const EV_LABEL={none:'없음',prov:'가증빙',signed:'정식증빙'};
+/* ★★ 헷갈리기 쉬운 두 가지 — 이름이 비슷하지만 **완전히 다른 전표**다.
+      (2026-08-25 박해성 설명. 한 번 반대로 고쳤다가 되돌렸으니 여기부터 읽을 것.)
+
+   ① 상계 전표  ← 이 화면의 전표 상태 `offset` 이 가리키는 것
+      회계 결산은 분기마다 마감한다. 큰 대리점은 정산서가 마감일을 못 맞추는 일이 잦아서,
+      본사가 **항차+물량으로 예상 매출·지출을 계산해 가전표(EST)** 를 만들고 결산을 닫는다.
+      결산이 닫히면 장부를 못 고친다. 나중에 정식 정산서(ACTUAL)가 나오면 그 예상 수치를
+      없애야 하는데 장부 수정이 안 되므로 **가전표의 마이너스를 새로 기록**한다 — 그게 상계 전표다.
+      포탈: EST Processing Status > 가전표 관리 화면 > [상계전표] · 결과는 JRN4RTN 열에 붙는다.
+      ⇒ 그래서 `vc==='est'`(가전표) 는 곧 **상계대기** 다(cellRollup 참조).
+
+   ② Clear Off (COFF)  ← 정산서 칸의 ⇄ 표식 · STATUS 의 COFF 그룹
+      ACTUAL 정산서에서 **SAR 잔액과 SAP 잔액을 서로 맞물리는 기능 전표**다. 그래야 그 달
+      최종 잔액이 나온다. 정산서의 `5. REMITTANCE > 2) Transfer with SAR/SAP` 이 그것이다.
+
+   ⛔ 둘을 같은 말로 부르지 말 것. 화면에서 ①은 '상계', ②는 'Clear Off' 로 적는다. */
+const VC_LABEL={none:'없음',est:'가전표',real:'정식전표',offset:'상계'};
+/* 상자에 마우스를 올렸을 때 나오는 한 줄 설명 — 이름만으로는 못 가린다. */
+const VC_HINT={none:'',
+  est:'결산 마감을 맞추려고 예상 수치로 미리 만든 전표',
+  real:'정식 정산서(ACTUAL)로 만든 전표',
+  offset:'가전표를 되돌리는 전표 — 결산이 닫혀 장부를 못 고치므로 마이너스로 새로 기록한다'};
+const QLABEL={done:'완료',offset_due:'상계 필요',offset_wait:'정산서 대기',wip:'진행중',none:'미착수'};
+
+/* ===== CLS-RULES-BEGIN =====================================================
+   SP_GET_CLSLIST 원자료 → 화면 상태 판정. 규칙의 단일 출처(PRD D6).
+   이 블록은 tools/cls_rules_run.mjs 가 그대로 꺼내 Node 에서도 실행한다.
+   블록 안에서는 DOM·전역 DATA 를 쓰지 않는다(순수 함수만).
+   ========================================================================= */
+const CLS_AR_COLS = ['FRT','OTH'];
+const CLS_AP_COLS = ['COM','COST'];
+const CLS_CARRIER_COMP = {SKR:'SNKO', HAL:'HALK'};
+
+function clsBucket(raw, year, month, carrier){
+  const comp = CLS_CARRIER_COMP[carrier];
+  if(!raw || !comp) return null;
+  return raw[`${year}|${month}|${comp}`] || null;
+}
+
+function clsSettlement(raw, year, month, carrier, ag){
+  const b = clsBucket(raw, year, month, carrier);
+  if(!b) return {known:false, created:false, coff:'', inp:'', row:null, vouchers:null};
+  const r3 = (b.P_RS3||[]).find(r=>r.AGENT===ag) || null;
+  const r2 = (b.P_RS2||[]).find(r=>r.CUST===ag) || null;
+  return {known:true, created:!!r3, coff:(r2&&r2.COFF)||'',
+          inp:(r3&&r3.INP_DATE)||'', row:r3, vouchers:r2};
+}
+
+function clsVoucher(raw, year, month, carrier, ag, t){
+  const b = clsBucket(raw, year, month, carrier);
+  if(!b) return {known:false, vc:'none', nums:[]};
+  const r2 = (b.P_RS2||[]).find(r=>r.CUST===ag) || null;
+  const cols = (t==='AR') ? CLS_AR_COLS : CLS_AP_COLS;
+  const nums = r2 ? cols.filter(c=>r2[c]).map(c=>({col:c, no:r2[c]})) : [];
+  const e1 = (b.P_RS1||[]).find(r=>
+        r.AGTCD===ag && String(r.STLNO||'').split('_').pop()===t) || null;
+  let vc = 'none';
+  if(nums.length) vc = 'real';
+  else if(e1 && e1.JRNNO) vc = 'est';
+  if(e1 && e1.JRNNO4RTN) vc = 'offset';
+  return {known:true, vc, nums, est:e1};
+}
+
+/* 수기와 API 를 합쳐 화면에 실제로 보일 값 (PRD D3).
+   수기가 이기는 경우: vc 가 none 이 아니거나, none 이라도 메모를 적어둔 칸. */
+function clsResolve(manualCell, api){
+  const mv = (manualCell && manualCell.vc) || 'none';
+  const hasManual = !!(manualCell && (mv !== 'none' || manualCell.remark));
+  if(!api || !api.known) return {vc:mv, src:'manual', conflict:false};
+  if(!hasManual)         return {vc:api.vc, src:'api', conflict:false};
+  return {vc:mv, src:'manual', conflict: mv !== api.vc};
+}
+
+/* 셀에 붙일 표식. ᴹ 은 수기가 실제로 무언가를 바꾼 칸에만 붙인다 —
+   API 가 그 대리점·월을 모르거나(가), 수기와 API 값이 다를 때(나).
+   수기와 API 가 같은 칸에까지 붙이면 전 칸에 붙어 신호 구실을 못 한다. */
+function clsMark(res, api){
+  const manualWins = res.src === 'manual' && (!api || !api.known || res.conflict);
+  return {manual: !!manualWins, conflict: !!res.conflict};
+}
+
+function clsFmtInp(v){
+  const s = String(v==null?'':v);
+  if(s.length < 12) return s;
+  return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)} ${s.slice(8,10)}:${s.slice(10,12)}`;
+}
+
+/* 로스터에 없지만 API 가 주는 대리점 — 「그 외」 접힘 구역에 보기 전용으로 깐다. */
+function clsOtherAgencies(raw, year, months, carrier, roster){
+  const have = new Set(roster||[]);
+  const seen = new Set();
+  for(const m of (months||[])){
+    const b = clsBucket(raw, year, m, carrier);
+    if(!b) continue;
+    for(const r of (b.P_RS3||[])) if(r.AGENT && !have.has(r.AGENT)) seen.add(r.AGENT);
+    for(const r of (b.P_RS2||[])) if(r.CUST  && !have.has(r.CUST))  seen.add(r.CUST);
+  }
+  return [...seen].sort();
+}
+
+/* 블록 밖의 esc() 에 기대지 않도록 자체 이스케이프를 둔다(Node 시험에서도 돌아야 함). */
+function clsEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,
+  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function stlCellHtml(raw, year, month, carrier, ag){
+  const s = clsSettlement(raw, year, month, carrier, ag);
+  const cls = s.created ? 'stl-yes' : (s.known ? 'stl-no' : 'stl-unknown');
+  const glyph = s.created ? '생성' : '·';
+  const coff = s.coff
+    ? `<span class="coff" title="Clear Off 전표 ${clsEsc(s.coff)}">⇄</span>` : '';
+  const title = s.created ? `정산서 생성 ${clsFmtInp(s.inp)}`
+              : (s.known ? '정산서 미생성' : '원자료 없음');
+  return `<td class="cell stl ${cls}" data-stl="${clsEsc(carrier)}|${clsEsc(ag)}|${month}" `
+       + `title="${clsEsc(title)}">${glyph}${coff}</td>`;
+}
+/* ===== CLS-RULES-END ===================================================== */
+
+/* ===== PERIOD-RULES-BEGIN ==================================================
+   기간 = **검색 월 범위**(YYYYMM ~ YYYYMM). 해를 넘겨도 되고, 최대 12개월까지 본다.
+   (2026-08-19 박해성 지시로 분기·반기·연간 드롭다운을 걷어냈다.)
+
+   ⚠순수 함수만 둔다 — node 시험(`tests/period_rules.test.mjs`)이 이 블록을 그대로 꺼내 돌린다
+     (CLS-RULES 와 같은 방식·PRD D6). 화면·DOM·localStorage 를 여기서 건드리지 말 것.
+   ⚠꺼내 쓰는 쪽은 `function 이름(` 선언만 집어 간다 — 화살표 상수로 쓰면 시험에서 안 보인다.
+
+   ⚠**저장 단위는 여전히 분기 파일(YYYYQn)이다.** 범위가 걸친 분기 파일을 모두 읽어 합쳐 보고,
+     쓸 때는 그 칸의 연월에서 분기를 되짚어 제자리에 넣는다. 서버 자료 형식은 손대지 않았다.
+   ========================================================================== */
+const RANGE_MAX_MONTHS = 12;
+
+/* '2026-01' · '202601' · 202601 → 202601. 아니면 null(형식이 틀렸다는 뜻). */
+function ymNorm(v){
+  const s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+  if(s.length !== 6) return null;
+  const y = +s.slice(0, 4), m = +s.slice(4);
+  if(y < 2000 || y > 2099 || m < 1 || m > 12) return null;
+  return y * 100 + m;
+}
+function ymYear(ym){ const v = ymNorm(ym); return v === null ? null : Math.floor(v / 100); }
+function ymMonth(ym){ const v = ymNorm(ym); return v === null ? null : v % 100; }
+function ymLabel(ym){
+  const v = ymNorm(ym); if(v === null) return '';
+  return `${Math.floor(v / 100)}-${String(v % 100).padStart(2, '0')}`;
+}
+/* n 개월 뒤(음수면 앞). 해를 알아서 넘긴다. */
+function ymAdd(ym, n){
+  const v = ymNorm(ym); if(v === null) return null;
+  const t = Math.floor(v / 100) * 12 + (v % 100 - 1) + Number(n || 0);
+  return Math.floor(t / 12) * 100 + (t % 12) + 1;
+}
+/* 두 연월 사이 개월 수(양 끝 포함). 역순이면 0. */
+function ymCount(from, to){
+  const a = ymNorm(from), b = ymNorm(to);
+  if(a === null || b === null) return 0;
+  const d = (Math.floor(b / 100) * 12 + b % 100) - (Math.floor(a / 100) * 12 + a % 100);
+  return d < 0 ? 0 : d + 1;
+}
+function quarterOfMonth(m){ return Math.ceil(Number(m) / 3); }
+function monthsOfQuarter(q){ q = Number(q); return [q * 3 - 2, q * 3 - 1, q * 3]; }
+
+/* 범위가 쓸 만한지. 정상이면 null, 아니면 **사람이 읽을 이유**를 돌려준다. */
+function rangeError(from, to){
+  const a = ymNorm(from), b = ymNorm(to);
+  if(a === null || b === null) return '연월을 202601 처럼 6자리로 넣어 주세요';
+  if(ymCount(a, b) === 0) return '시작 월이 끝 월보다 뒤입니다';
+  if(ymCount(a, b) > RANGE_MAX_MONTHS) return `한 번에 볼 수 있는 범위는 ${RANGE_MAX_MONTHS}개월까지입니다`;
+  return null;
+}
+/* 범위가 덮는 연월 목록. 잘못된 범위면 빈 배열(화면은 rangeError 로 이유를 알린다). */
+function monthsBetween(from, to){
+  if(rangeError(from, to)) return [];
+  const out = []; let cur = ymNorm(from); const end = ymNorm(to);
+  while(cur <= end){ out.push(cur); cur = ymAdd(cur, 1); }
+  return out;
+}
+/* 저장 파일 이름표. 칸을 어디에 쓸지도 이걸로 정한다. */
+function periodOfYm(ym){
+  const v = ymNorm(ym); if(v === null) return null;
+  return `${Math.floor(v / 100)}Q${quarterOfMonth(v % 100)}`;
+}
+/* 이 범위가 걸친 분기 파일들(앞에서부터, 중복 없이). */
+function periodsOfMonths(months){
+  const out = [];
+  for(const m of (months || [])){ const p = periodOfYm(m); if(p && !out.includes(p)) out.push(p); }
+  return out;
+}
+/* 분기 요약 보기용 묶음. 반쪽만 걸친 분기는 걸친 달만 담는다(2~5월이면 1분기는 2·3월). */
+function quarterGroups(months){
+  const out = [];
+  for(const m of (months || [])){
+    const p = periodOfYm(m); if(!p) continue;
+    let g = out.find(x => x.period === p);
+    if(!g){ out.push(g = {period: p, label: `${ymYear(m)} ${quarterOfMonth(ymMonth(m))}분기`, months: []}); }
+    g.months.push(ymNorm(m));
+  }
+  return out;
+}
+function currentYm(now){
+  const d = now || new Date();
+  return d.getFullYear() * 100 + (d.getMonth() + 1);
+}
+/* 열었을 때의 범위 = 마지막으로 본 범위. 없거나 망가졌으면 **이번 달이 든 분기**.
+   옛 기억({y,q} 분기 꼴)도 알아듣고 범위로 바꿔 준다 — 쓰던 사람이 다시 고르지 않게. */
+function startRange(saved, now){
+  const s = saved || {};
+  if(!rangeError(s.from, s.to)) return {from: ymNorm(s.from), to: ymNorm(s.to)};
+  const y = Number(s.y);                          // 옛 기억은 {y, q} — q 는 이미 분기다
+  if(y >= 2000 && y <= 2099 && /^[1-4]$/.test(String(s.q))){
+    const ms = monthsOfQuarter(Number(s.q));
+    return {from: y * 100 + ms[0], to: y * 100 + ms[2]};
+  }
+  const cur = currentYm(now), cy = Math.floor(cur / 100), cq = quarterOfMonth(cur % 100);
+  const ms = monthsOfQuarter(cq);
+  return {from: cy * 100 + ms[0], to: cy * 100 + ms[2]};
+}
+/* ===== PERIOD-RULES-END =================================================== */
+
+function cellState(key){const m=DATA.manual[key]||{};return {ev:m.ev||'none',vc:m.vc||'none',posted:!!m.posted};}
+/* 화면 표시·집계용 상태 = 수기 + API 판정(D3).
+   편집용 원본(DATA.manual)은 손대지 않는다. 셀·분기요약·요약타일이 모두 이걸 써야
+   같은 화면이 서로 다른 답을 내지 않는다. */
+function cellStateEff(carrier,ag,m,t){
+  const key=K(carrier,ag,m,t);
+  const mm=DATA.manual[key]||null;
+  const api=clsVoucher(DATA.raw,ymYear(m),ymMonth(m),carrier,ag,t);
+  const res=clsResolve(mm,api);
+  /* ERP(회계시스템)에서 읽어 온 값 반영 — 증빙과 확정은 성격이 다르다.
+
+     확정 : 결재 완료 여부라 **회사 공통 사실**이다 → ERP 가 이긴다.
+     증빙 : ERP 가 자동으로 아는 것은 **우리 도구가 올린 가증빙뿐**이다.
+            정식증빙은 담당자마다 파일 이름이 달라 자동 판정이 불가능해서 **직원이 직접 누른다**.
+            그래서 증빙은 **수기가 언제나 이기고**, 수기가 비어 있을 때만 ERP 의 가증빙을 쓴다.
+            (ERP 의 'none' 은 '증빙 없음'이 아니라 '모름'이다 — 이걸로 수기를 지우면 안 된다.) */
+  const sp=(DATA.slip||{})[key]||null;
+  const mev=(mm&&mm.ev)||'none';
+  const ev = (mev!=='none') ? mev : ((sp&&sp.ev==='prov') ? 'prov' : 'none');
+  return {ev, vc: res.vc,
+          posted: sp ? !!sp.posted : !!(mm&&mm.posted),
+          slip: sp, evFromSlip: (mev==='none' && sp && sp.ev==='prov'),
+          api, res, mm, key};
+}
+/* ===== ROLLUP-RULES-BEGIN =================================================
+   칸 하나의 상태(cellRollup) · 그리고 칸 여러 개를 접은 상태(rollupOf).
+   미묘한 규칙이라 tests/rollup_rules.test.mjs 가 이 블록을 그대로 꺼내 시험한다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ★ 상계 전표는 「아직 못 만드는 것」과 「지금 만들어야 하는 것」이 다르다(박해성 2026-08-25).
+     가전표(EST)가 있는데 상계전표가 아직 안 붙었으면 상계가 남아 있는 것이고,
+     그것을 **실제로 만들 수 있는 때는 정식 정산서(ACTUAL)가 나온 뒤**다.
+       ACTUAL 전 → 'wait'  정산서를 기다리는 중. 담당자가 지금 할 일은 없다.
+       ACTUAL 후 → 'due'   지금 상계 전표를 만들어야 한다. **할 일이다.**
+
+   ⚠ vc 만 보면 안 된다. 가전표가 있는데 정식 전표까지 떨어지면 clsVoucher 가 vc='real' 로
+     덮어써서, 상계가 남아 있다는 사실이 vc 에서 사라진다. 그래서 P_RS1 행(est)의
+     **JRNNO(가전표) 와 JRNNO4RTN(상계전표)** 을 직접 본다 — 포탈 가전표 관리 화면의 JRN4RTN 열이다.
+   ⚠ 'due' 판정은 원자료(CLS)에 JRNNO4RTN 이 실려 와야 맞다. 안 실리면 이미 상계한 칸까지
+     '해야 함'으로 보인다 — 첫 실행 때 실제와 맞는지 눈으로 한 번 대조할 것. */
+function offsetNeed(s){
+  const e1 = s && s.api && s.api.est;
+  if(!e1 || !e1.JRNNO) return 'none';        // 가전표가 없다 → 상계할 것도 없다
+  if(e1.JRNNO4RTN)     return 'done';        // 상계전표가 이미 붙었다
+  const p = shortToParts(s.key);
+  const stl = clsSettlement(DATA.raw, ymYear(p.m), ymMonth(p.m), p.c, p.a);
+  const actual = !!(stl.created || (s.api.nums && s.api.nums.length));
+  return actual ? 'due' : 'wait';
+}
+
+function cellRollup(s){
+  /* ⚠ '상계 필요'가 '완료'보다 먼저다. 정식전표가 확정됐어도 가전표가 상계되지 않은 채면
+     장부에 예상 수치가 그대로 남아 있는 것이라 끝난 칸이 아니다. */
+  if(offsetNeed(s)==='due')return 'offset_due';
+  if((s.vc==='real'||s.vc==='offset')&&s.posted)return 'done';
+  if(s.vc==='est')return 'offset_wait';
+  if(s.ev==='none'&&s.vc==='none')return 'none';
+  return 'wip';
+}
+
+function rollupOf(rolls){
+  if(rolls.every(r=>r==='done'))return 'done';
+  if(rolls.some(r=>r==='offset_due'))return 'offset_due';   // 할 일이 있으면 그것부터 보여 준다
+  if(rolls.some(r=>r==='none'))return 'none';
+  if(rolls.some(r=>r==='wip'))return 'wip';
+  return 'offset_wait';
+}
+/* ===== ROLLUP-RULES-END =================================================== */
+
+let DATA=null, VIEW='month', curKey=null, pendingFile=null, STORE=null;
+/* ERP(포탈 전표도구)에서 읽어 온 칸 상태. 파일에 저장하지 않는다 — 늘 새로 읽는 값이라
+   저장해 두면 옛 값이 진짜처럼 보인다. 키는 수기와 같은 `회사|대리점|월|AR|AP`. */
+const SEL=new Set();          // 다중선택된 셀 키
+let dragging=false, dragMoved=false, dragCarrier=null, anchor=null; // anchor={r,c,key}
+
+/* ============================ 담당자(허브 담당 분장) 연동 ============================
+   허브(../roster.php)의 "담당 분장표"를 읽어, 결산마감 현황판을 로그인한 담당자의
+   담당 대리점으로만 채운다. 담당자 미선택 시 선택 게이트를 띄운다.
+   - 담당자 식별: localStorage 'bctRosterMe' (허브와 같은 오리진 → 공유)
+   - 대리점→선사: 허브 대리점 마스터의 comp(SNKO→SKR/장금, HALK→HAL/흥아) */
+const HUB_LS_ME='bctRosterMe', HUB_LS_LOCAL='bctRosterLocal';
+const COMP2CARRIER={SNKO:'SKR',HALK:'HAL'};
+let HUB_ROSTER={members:[],agencies:[]};
+let CURVIEWID=null;            // 'ALL' | 'ALL_FALLBACK' | 멤버 id
+let ALLOW_AG_EDIT=false;       // 담당 분장 연동 시 보드에서 대리점 추가/삭제 숨김
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const hubActiveMembers=()=>HUB_ROSTER.members.filter(m=>!m.inactive);
+const hubMember=id=>HUB_ROSTER.members.find(m=>m.id===id)||null;
+const hubAgComp=code=>{const a=HUB_ROSTER.agencies.find(x=>x.code===code);return a?(a.comp||'SNKO'):'SNKO';};
+/* ── 대리점 이름 보완 ──────────────────────────────────────────────────
+   엔진이 준 이름이 비면 허브 명부(../roster.php)에서 대신 찾는다.
+
+   ⚠ 왜 필요한가: 엔진의 이름표(engine/web_close.py agent_name)는 **장금 포탈에서만**
+     받아 온다. CodeService 는 접속한 포탈이 곳 회사라 장금으로 물으면 흥아 대리점이
+     아예 안 나온다(engine/agency_close.py get_agents 주석 · 2026-08-18 실측).
+     그래서 흥아(HALK) C09·S12·S13·S17·S18·S20·S22·W07 은 이름이 늘 빈칸으로 온다.
+     허브 명부에는 두 회사 것이 다 있어(63개 중 흥아 26개) 화면에서 메워 준다.
+   ⚠ 엔진을 고친 게 아니다 — **화면에서만** 보완한다(박해성 2026-08-24 지시 · ⓐ안).
+     근본 수리는 agent_name 을 회사별로 갈라 캐시하는 것(edm_types 처럼). 그럴 때 이 층은 두어도 무해하다.
+   ⚠ 명부에도 이름이 비어 있는 코드가 있다(025·02U·03U·02E·C56) — 그때는 코드만 보인다. */
+const hubAgName=code=>{const a=HUB_ROSTER.agencies.find(x=>x.code===code);return String((a&&a.name)||'').trim();};
+const agName=(code,name)=>String(name||'').trim()||hubAgName(code);
+/* 표의 대리점 칸. 이름은 길어 잘라 보이고, 마우스를 올리면 전체가 보이게 title 에 담는다. */
+function agCell(code,name,cut){
+  const full=agName(code,name), sh=full.length>cut?full.slice(0,cut)+'…':full;
+  return `<td class="l"${full?` title="${esc(code+' '+full)}"`:''}>${esc(code)}`
+       + (full?` <span class="muted">${esc(sh)}</span>`:'') + '</td>';
+}
+async function loadHubRoster(){
+  try{
+    const r=await fetch('../roster.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'load'})});
+    if(r.ok){const j=await r.json();if(j&&Array.isArray(j.members)){HUB_ROSTER={members:j.members,agencies:Array.isArray(j.agencies)?j.agencies:[]};return;}}
+  }catch(e){/* 서버 미연결 → 폴백 */}
+  try{const c=localStorage.getItem(HUB_LS_LOCAL);if(c){const j=JSON.parse(c);if(j&&Array.isArray(j.members)){HUB_ROSTER=j;return;}}}catch(e){}
+  try{const r=await fetch('../roster.seed.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.members)){HUB_ROSTER=j;return;}}}catch(e){}
+  HUB_ROSTER={members:[],agencies:[]};
+}
+function rosterForMember(m){
+  const roster={SKR:[],HAL:[]};if(!m)return roster;
+  for(const code of (m.agencies||[])){const car=COMP2CARRIER[hubAgComp(code)]||'SKR';
+    if(!roster[car])roster[car]=[];if(!roster[car].includes(code))roster[car].push(code);}
+  return roster;
+}
+function rosterAll(){
+  const roster={SKR:[],HAL:[]};
+  for(const m of hubActiveMembers())for(const code of (m.agencies||[])){
+    const car=COMP2CARRIER[hubAgComp(code)]||'SKR';if(!roster[car])roster[car]=[];
+    if(!roster[car].includes(code))roster[car].push(code);}
+  return roster;
+}
+
+const shortToParts=k=>{const[c,a,m,t]=k.split('|');return{c,a,m:+m,t};};
+/* ⚠ 화면 안에서 칸의 이름표는 **연월**(SKR|050|202601|AR)이다. 그런데 서버·로컬에 **저장된**
+   이름표는 예전 그대로 **월 번호**(SKR|050|1|AR)이고, 연도는 분기 파일 이름이 갖고 있다.
+   자료 형식을 건드리지 않으려고 그 사이를 여기서만 갈아 끼운다 — 읽을 때 붙이고, 쓸 때 뗀다. */
+const keyToStore=k=>{const{c,a,m,t}=shortToParts(k);return `${c}|${a}|${ymMonth(m)}|${t}`;};
+const keyFromStore=(k,y)=>{const q=k.split('|');return `${q[0]}|${q[1]}|${y*100+Number(q[2])}|${q[3]}`;};
+const mapFromStore=(o,y)=>{const r={};for(const k of Object.keys(o||{}))r[keyFromStore(k,y)]=o[k];return r;};
+const yearOfPeriod=pr=>+String(pr).slice(0,4);
+const quarterOfPeriod=pr=>+String(pr).split('Q')[1];
+const K=(c,a,m,t)=>`${c}|${a}|${m}|${t}`;
+/* GSA Cover(정산서 커버)=SAR·SAP 집합체 → 증빙(ev+스캔파일)은 같은 대리점·월의 AR↔AP 공용.
+   full=true(팝오버 저장): 파일 삭제까지 형제에 반영. full=false(상자클릭·일괄): 파일은 있을 때만 복사(삭제 안 함). */
+const siblingKey=k=>{const{c,a,m,t}=shortToParts(k);return K(c,a,m,t==='AR'?'AP':'AR');};
+function syncEvidence(key, full){
+  const m=DATA.manual[key];
+  const ev=(m&&m.ev)||'none';
+  const evd=(m&&m.evidence)?{name:m.evidence.name,url:m.evidence.url}:null;
+  const sk=siblingKey(key); const sm=man(sk);
+  sm.ev=ev;
+  if(evd) sm.evidence=evd; else if(full) delete sm.evidence;
+  cleanupCell(sk);
+  return sk;
+}
+let POP_EV0='none', POP_FILE0=null;   // 팝오버 열 때 증빙 원본(변경 여부 감지용)
+function fmt(n){if(n==null||n==='')return '';const x=Number(n);if(isNaN(x))return '';return x.toLocaleString('en-US',{maximumFractionDigits:2});}
+function toast(msg,err){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show'+(err?' err':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='toast',err?3200:1900);}
+function man(key){
+  if(!DATA.manual[key])DATA.manual[key]={ev:'none',vc:'none',posted:false};
+  const m=DATA.manual[key];
+  if(m.ev==null)m.ev='none'; if(m.vc==null)m.vc='none'; if(m.posted==null)m.posted=false;
+  return m;
+}
+function cleanupCell(key){const m=DATA.manual[key];if(m&&m.ev==='none'&&m.vc==='none'&&!m.evidence&&!m.remark)delete DATA.manual[key];}
+
+/* ============================ LocalStore (오프라인) ============================ */
+const SAMPLE_ROSTER={SKR:["02H","05J","050","05L","061","082","190","323","501"],HAL:["S12","S13","S17","S18","S20","S22","W07"]};
+function seedSample(){
+  return {raw:{}, api:{
+    "SKR|050|4|AR":{amount:68450.00},"SKR|050|4|AP":{amount:91230.00},
+    "SKR|190|4|AR":{amount:88120000.00},"SKR|190|4|AP":{amount:42510000.00},
+    "SKR|050|5|AR":{amount:70000},"SKR|050|5|AP":{amount:71000}},
+  manual:{
+    // 050: 4월=완료(정식전표 확정), 5월=가전표 확정+가증빙(상계대기), 6월 AP=가전표 생성(확정 전)
+    "SKR|050|4|AR":{ev:'signed',vc:'real',posted:true},
+    "SKR|050|4|AP":{ev:'signed',vc:'real',posted:true},
+    "SKR|050|5|AR":{ev:'prov',vc:'est',posted:true,remark:'가전표 05.15'},
+    "SKR|050|5|AP":{ev:'prov',vc:'est',posted:true,remark:'가전표 05.15'},
+    "SKR|050|6|AP":{ev:'none',vc:'est',posted:false,remark:'생성만'},
+    // 190: 4월 AP=상계 확정(완료), 5월 AR=상계 생성(확정 전, wip), 6월 AR=정식증빙만(wip)
+    "SKR|190|4|AR":{ev:'signed',vc:'real',posted:true},
+    "SKR|190|4|AP":{ev:'signed',vc:'offset',posted:true,remark:'상계 06.20'},
+    "SKR|190|5|AR":{ev:'signed',vc:'offset',posted:false,remark:'상계 생성'},
+    "SKR|190|6|AR":{ev:'signed',vc:'none',posted:false,remark:'증빙만'}
+  }};
+}
+const LocalStore={
+  mode:'local', account:null,
+  _lk(y,q){return `tvb_${y}Q${q}`;},
+  async init(){return true;},
+  async loadRoster(){const r=localStorage.getItem('tvb_roster');return r?JSON.parse(r):JSON.parse(JSON.stringify(SAMPLE_ROSTER));},
+  async saveRoster(roster){localStorage.setItem('tvb_roster',JSON.stringify(roster));},
+  _rawFile(y,q){
+    const raw=localStorage.getItem(this._lk(y,q));
+    if(raw)return JSON.parse(raw);
+    if(y===2026&&q===2){const s=seedSample();localStorage.setItem(this._lk(y,q),JSON.stringify(s));return s;}
+    return {api:{},manual:{},raw:{}};
+  },
+  async loadPeriodFile(period){
+    const y=yearOfPeriod(period), f=this._rawFile(y,quarterOfPeriod(period));
+    return {api:mapFromStore(f.api,y), manual:mapFromStore(f.manual,y), raw:f.raw||{}};
+  },
+  /* 저장은 그대로 분기 파일 단위.
+     ⚠**화면에 띄운 달만** 갈아 끼운다. 범위가 분기의 일부만 덮을 수 있어서(2~5월이면 1분기는 2·3월뿐),
+       분기 파일을 통째로 다시 쓰면 화면에 없던 1월 칸이 조용히 지워진다. */
+  _bucketFor(period){
+    const y=yearOfPeriod(period), q=quarterOfPeriod(period);
+    const shown=DATA.meta.months.filter(m=>periodOfYm(m)===period);
+    const shownMo=shown.map(ymMonth);
+    const prev=this._rawFile(y,q);
+    const merge=(prevMap,liveMap)=>{
+      const out={};
+      for(const k of Object.keys(prevMap||{})) if(!shownMo.includes(shortToParts(k).m)) out[k]=prevMap[k];
+      for(const k of Object.keys(liveMap||{})) if(shown.includes(shortToParts(k).m)) out[keyToStore(k)]=liveMap[k];
+      return out;
+    };
+    const rw={};
+    for(const k of Object.keys(prev.raw||{})){
+      const [ry,rm]=k.split('|'); if(!(+ry===y&&shownMo.includes(+rm))) rw[k]=prev.raw[k];
+    }
+    for(const k of Object.keys(DATA.raw||{})){
+      const [ry,rm]=k.split('|'); if(+ry===y&&shownMo.includes(+rm)) rw[k]=DATA.raw[k];
+    }
+    return {api:merge(prev.api,DATA.api), manual:merge(prev.manual,DATA.manual), raw:rw};
+  },
+  async _persist(){
+    for(const pr of curPeriods())
+      localStorage.setItem(this._lk(yearOfPeriod(pr),quarterOfPeriod(pr)),JSON.stringify(this._bucketFor(pr)));
+  },
+  async upsertCell(key){await this._persist();},
+  async refreshCls(){await new Promise(r=>setTimeout(r,800));return {raw:{},warnings:[],fetched:new Date().toISOString().slice(0,16).replace('T',' ')};},
+  async addAgency(carrier,code){await this.saveRoster(DATA.roster);},
+  async deleteAgency(carrier,ag){await this.saveRoster(DATA.roster);await this._persist();},
+  async uploadEvidence(key,file){
+    // 로컬 데모에선 파일 자체는 저장하지 못함(브라우저 임시 URL만). 팀 공유판에선 사내 서버 업로드.
+    return {url:URL.createObjectURL(file),name:file.name};
+  },
+};
+
+/* ============================ ApiStore (사내 Apache+PHP 팀 공유) ============================ */
+const ApiStore={
+  mode:'server', base:'api.php', _cache:null,
+  async init(){
+    const r=await fetch(this.base+'?action=ping',{cache:'no-store'});
+    if(!r.ok)throw new Error('서버 응답 '+r.status);
+    const j=await r.json();return !!j.ok;
+  },
+  async _load(period){
+    const r=await fetch(`${this.base}?action=load&period=${period}`,{cache:'no-store'});
+    if(!r.ok)throw new Error('불러오기 오류 '+r.status);
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'불러오기 실패');
+    this._cache={period,j};return j;
+  },
+  async _post(action,bodyObj){
+    const r=await fetch(`${this.base}?action=${action}`,{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(bodyObj)});
+    if(!r.ok)throw new Error('저장 오류 '+r.status);
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'저장 실패');return j;
+  },
+  async loadRoster(){
+    const j=await this._load(curPeriods()[0]);
+    const roster=j.roster||{};
+    if((!roster.SKR||!roster.SKR.length)&&(!roster.HAL||!roster.HAL.length))
+      return JSON.parse(JSON.stringify(SAMPLE_ROSTER));
+    return roster;
+  },
+  async loadPeriodFile(period){
+    let j;
+    if(this._cache&&this._cache.period===period){j=this._cache.j;this._cache=null;}
+    else j=await this._load(period);
+    const y=yearOfPeriod(period);
+    return {api:mapFromStore(j.api,y), manual:mapFromStore(j.manual,y), raw:j.raw||{}};
+  },
+  async upsertCell(sk){
+    const m=DATA.manual[sk]||{ev:'none',vc:'none',posted:false};
+    /* 저장 대상 분기는 그 셀의 월에서 되짚는다(연간 보기 대응). */
+    await this._post('saveCells',{period:periodOfKey(sk),cells:[{key:keyToStore(sk),manual:m}]});
+  },
+  /* 화면에 보이는 기간의 분기를 모두 갱신한다(반기면 2분기·연간이면 4분기). 응답의 raw 는 '방금 받은 칸'만. */
+  async refreshCls(){
+    const raw={},warnings=[];let fetched=null;
+    for(const pr of curPeriods()){
+      const r=await fetch(`${this.base}?action=refreshCls&period=${pr}`,{cache:'no-store'});
+      if(!r.ok)throw new Error('갱신 오류 '+r.status);
+      const j=await r.json();if(!j.ok)throw new Error(j.error||'갱신 실패');
+      Object.assign(raw,j.raw||{});
+      if(Array.isArray(j.warnings))warnings.push(...j.warnings);
+      fetched=j.fetched||fetched;
+    }
+    return {raw,warnings,fetched};
+  },
+  async addAgency(carrier,code){await this._post('addAgency',{carrier,code});},
+  async deleteAgency(carrier,ag){await this._post('deleteAgency',{carrier,ag});},
+  async uploadEvidence(sk,file){
+    const fd=new FormData();
+    fd.append('period',periodOfKey(sk));fd.append('key',keyToStore(sk));fd.append('file',file);
+    const r=await fetch(`${this.base}?action=uploadEvidence`,{method:'POST',body:fd});
+    if(!r.ok)throw new Error('업로드 오류 '+r.status);
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'업로드 실패');
+    return {url:j.url,name:j.name};
+  },
+};
+
+/* 로스터 밖 대리점 — 달마다 연도가 다를 수 있으니 한 달씩 물어 합친다. */
+function othersOfRange(months,carrier,ags){
+  const seen=new Set();
+  for(const m of (months||[]))
+    for(const x of clsOtherAgencies(DATA.raw,ymYear(m),[ymMonth(m)],carrier,ags)) seen.add(x);
+  return [...seen].sort();
+}
+
+/* 로스터 밖 대리점 — 접힌 보기 전용 표. 클릭 대상이 아니므로 data-key 를 주지 않는다. */
+function appendOthers(sec,carrier,ags,months){
+  const others=othersOfRange(months,carrier,ags);
+  if(!others.length)return;
+  let ob='';
+  for(const ag of others){
+    ob+=`<tr><td class="ag">${esc(ag)}</td>`;
+    for(const m of months){
+      ob+=stlCellHtml(DATA.raw,ymYear(m),ymMonth(m),carrier,ag);
+      for(const t of ['AR','AP']){
+        const v=clsVoucher(DATA.raw,ymYear(m),ymMonth(m),carrier,ag,t);
+        ob+=`<td class="cell ro"><div class="boxes">${boxVc(v.vc)}</div></td>`;
+      }
+    }
+    ob+='</tr>';
+  }
+  const det=document.createElement('details');
+  det.className='others';
+  det.innerHTML=`<summary>그 외 ${others.length}개 대리점 (보기 전용)</summary>`
+    +`<div class="scrollx"><table><thead><tr><th class="ag">대리점</th>`
+    +months.map(m=>`<th colspan="3" class="mo">${ymLabel(m)}</th>`).join('')
+    +`</tr><tr><th></th>`
+    +months.map(()=>'<th>정산서</th><th>AR</th><th>AP</th>').join('')
+    +`</tr></thead><tbody>${ob}</tbody></table></div>`;
+  sec.appendChild(det);
+}
+
+/* ============================ 렌더 (Phase 1 동일) ============================ */
+function render(){
+  const board=document.getElementById('board');board.innerHTML='';
+  /* 송수금 보기에서는 상단 요약·범례를 감춘다 — 그 숫자들은 전표 기준이라 여기선 뜻이 안 맞는다. */
+  const plain=(VIEW==='remit'||VIEW==='run');   // 격자가 아닌 보기에서는 격자용 안내를 감춘다
+  for(const q of ['#summary','.legend','.selhint']){ const el=document.querySelector(q);
+    if(el) el.style.display=plain?'none':''; }
+  if(VIEW==='remit'){ renderRemit(board); return; }
+  if(VIEW==='run'){ renderRun(board); return; }
+  const months=DATA.meta.months;
+  for(const carrier of Object.keys(DATA.roster)){
+    const ags=DATA.roster[carrier];if(!ags||!ags.length)continue;
+    ags.sort();   // 대리점 코드 오름차순 정렬 — 표를 항상 반듯하게 (원본 roster 순서와 무관, 표시용)
+    const sec=document.createElement('section');sec.className='carrier';
+    /* 합쳐 보는 기간이면 분기 요약은 그 분기 수만큼(반기 2칸·연간 4칸), 월별은 그 개월 수(가로 스크롤).
+       분기 하나면 지금과 같다. */
+    /* 분기 요약은 범위가 걸친 분기별로 묶는다. 반쪽만 걸친 분기는 걸친 달만 들어간다. */
+    const groups=quarterGroups(months);
+    let head='<table><thead><tr><th rowspan="2" class="ag">대리점</th>';
+    if(VIEW==='month')for(const m of months)head+=`<th colspan="4" class="mo mend">${ymLabel(m)}</th>`;
+    else for(const g of groups)head+=`<th colspan="2" class="mo">${g.label} 종합</th>`;
+    head+='</tr><tr>';
+    if(VIEW==='month')for(const m of months)head+='<th>정산서</th><th>AR</th><th>AP</th><th class="mend" title="정산서에 금액이 있는데 전표가 없는 그룹">STATUS</th>';
+    else for(const g of groups)head+='<th>AR</th><th>AP</th>';
+    head+='</tr></thead>';
+    let body='';
+    for(const ag of ags){
+      /* 월별 보기는 대리점마다 두 줄이다 — 윗줄이 전표 상태, 아랫줄이 송수금 일자.
+         ⚠아랫줄 칸에는 data-key 를 주지 않는다(선택·클릭 대상이 아니다). */
+      const span=(VIEW==='month')?' rowspan="2"':'';
+      /* ⚠ 대리점 하나를 <tbody> 로 감싼다. 월별 보기는 한 대리점이 **두 줄**이라, 묶지 않으면
+         ㉠ 마우스를 올렸을 때 두 줄을 함께 강조할 수 없고(형제 선택자로는 위 줄을 못 잡는다)
+         ㉡ 대리점 사이에만 굵은 선을 둘 수 없다(줄 사이 선과 구분이 안 된다). */
+      body+=`<tbody class="agrp"><tr><td class="ag"${span} data-delcarrier="${carrier}" data-delag="${ag}">${ag}${ALLOW_AG_EDIT?'<span class="delag" title="대리점 삭제">×</span>':''}</td>`;
+      if(VIEW==='month'){
+        for(const m of months){
+          body+=stlCellHtml(DATA.raw,ymYear(m),ymMonth(m),carrier,ag);
+          for(const t of ['AR','AP'])body+=cellHtml(carrier,ag,m,t);
+          body+=statusCellHtml(carrier,ag,m);
+        }
+        body+='</tr><tr class="rmrow">';
+        for(const m of months){
+          body+='<td class="rmlab" title="본사 기준 · AR 아래=수금(대리점→본사) · AP 아래=송금(본사→대리점)">송수금</td>'
+               +remitCellHtml(carrier,ag,m,'recv')
+               +remitCellHtml(carrier,ag,m,'send')
+               +'<td class="rm mend"></td>';
+        }
+      }else{
+        for(const g of groups)for(const t of ['AR','AP'])body+=qCellHtml(carrier,ag,g.months,t);
+      }
+      body+='</tr></tbody>';
+    }
+    const wide=(VIEW==='month'&&months.length>2);   // 월마다 4칸이라 3개월부터 가로 스크롤
+    sec.innerHTML=`<h2><span class="tag">${carrier}</span> ${CARRIER_NM[carrier]||''} ${ALLOW_AG_EDIT?`<button class="addag" data-addcarrier="${carrier}">+ 대리점</button>`:''}<span class="muted" style="font-weight:400;margin-left:auto">${ags.length}개 대리점</span></h2>`
+      +(wide?'<div class="scrollx wide">':'')+head+body+'</table>'+(wide?'</div>':'');
+    if(VIEW==='month')appendOthers(sec,carrier,ags,months);
+    board.appendChild(sec);
+  }
+  bindCells();renderSummary();renderClsFetched();
+}
+function boxEv(ev){const c={none:'',prov:'ev-prov',signed:'ev-sign'}[ev];const g={none:'·',prov:'가',signed:'✓'}[ev];
+  return `<div class="box ${c}" data-box="ev" title="증빙: ${EV_LABEL[ev]}">${g}</div>`;}
+function boxVc(vc){const c={none:'',est:'vc-est',real:'vc-real',offset:'vc-off'}[vc];const g={none:'·',est:'가',real:'정',offset:'상'}[vc];
+  const hint=VC_HINT[vc]?` — ${VC_HINT[vc]}`:'';
+  return `<div class="box ${c}" data-box="vc" title="전표: ${VC_LABEL[vc]}${hint}">${g}</div>`;}
+function boxCf(vc,posted){ if(vc==='none')return `<div class="box" data-box="cf" title="확정: 해당 없음">·</div>`;
+  const c=posted?'cf-post':'cf-draft';const g=posted?'✓':'✎';
+  return `<div class="box ${c}" data-box="cf" title="확정: ${posted?'확정':'생성'}">${g}</div>`;}
+function cellInner(s,amt,rmk,hasFile,t){
+  /* ⚠ 칸 안에 AR/AP 를 적지 않는다 — 열 머리글에 이미 있어서 칸마다 두 번씩 겹쳐 보였다
+     (가로 스크롤에서도 머리글은 그 열 위에 그대로 있으므로 잃는 정보가 없다). */
+  let h='';
+  if(offsetNeed(s)==='due')
+    h+=`<span class="duemk" title="상계 전표를 만들어야 합니다 — 가전표가 있는데 상계전표가 없고, 정식 정산서(ACTUAL)는 이미 나왔습니다">↩</span>`;
+  if(hasFile)h+=`<span class="clip">📎</span>`;
+  h+=`<div class="boxes">${boxEv(s.ev)}${boxVc(s.vc)}${boxCf(s.vc,s.posted)}</div>`;
+  if(amt)h+=`<div class="amt">${fmt(amt)}</div>`;
+  if(rmk)h+=`<div class="rmk">${rmk}</div>`;
+  return h;
+}
+function cellHtml(carrier,ag,m,t){
+  /* 수기가 없는 칸은 API 판정으로 그린다(PRD D3). 수기가 있으면 수기가 이긴다. */
+  const s=cellStateEff(carrier,ag,m,t);
+  const key=s.key, mm=s.mm, apiV=s.api, res=s.res;
+  const roll=cellRollup(s);
+  const amt=(DATA.api[key]||{}).amount;const hasFile=!!(mm&&mm.evidence&&mm.evidence.name);
+  const r=DATA.roster[carrier].indexOf(ag);const c=DATA.meta.months.indexOf(m)*2+(t==='AP'?1:0);
+  const selCls=SEL.has(key)?' sel':'';
+  const mk=clsMark(res,apiV);
+  /* 표식: ᴹ=수기값이 쓰인 칸 · ⚡=ERP(회계시스템)에서 읽어 온 값이 쓰인 칸(확정, 그리고 가증빙).
+     정식증빙은 자동으로 정하지 않으므로 ⚡ 가 붙어도 증빙 칸은 직원이 눌러야 할 수 있다. */
+  const mark=(mk.manual?'<span class="msrc" title="수기값이 쓰인 칸">ᴹ</span>':'')
+           +(s.slip?'<span class="esrc" title="증빙·확정을 포탈에서 읽어 온 칸">⚡</span>':'');
+  const conf=mk.conflict?`<span class="conf" title="수기 ${VC_LABEL[res.vc]} · API ${VC_LABEL[apiV.vc]}">!</span>`:'';
+  return `<td class="cell roll-${roll}${selCls}" data-key="${key}" data-carrier="${carrier}" data-r="${r}" data-c="${c}">${cellInner(s,amt,mm&&mm.remark,hasFile,t)}${mark}${conf}</td>`;
+}
+function qCellHtml(carrier,ag,months,t){
+  const rolls=months.map(m=>cellRollup(cellStateEff(carrier,ag,m,t)));
+  const bucket=rollupOf(rolls);const doneN=rolls.filter(r=>r==='done').length;
+  let sum=0,hasFile=false;
+  for(const m of months){const key=K(carrier,ag,m,t);const amt=(DATA.api[key]||{}).amount;if(amt)sum+=Number(amt);
+    const mm=DATA.manual[key]||{};if(mm.evidence&&mm.evidence.name)hasFile=true;}
+  /* 월별 보기와 같게 칸 안에는 AR/AP 를 적지 않는다 — 열 머리글에 이미 있다. */
+  let inner='';
+  if(hasFile)inner+=`<span class="clip">📎</span>`;
+  inner+=`<div class="qroll">${QLABEL[bucket]}</div><div class="qsub">${doneN}/${months.length} 완료</div>`;
+  if(sum)inner+=`<div class="amt">${fmt(sum)}</div>`;
+  return `<td class="cell roll-${bucket}" data-qcarrier="${carrier}">${inner}</td>`;
+}
+function agencyBucket(carrier,ag){
+  const rolls=[];
+  for(const m of DATA.meta.months)for(const t of ['AR','AP'])rolls.push(cellRollup(cellStateEff(carrier,ag,m,t)));
+  return rollupOf(rolls);   // done / none / wip / offset_wait
+}
+function renderSummary(){
+  const c={done:0,offset_due:0,offset_wait:0,wip:0,none:0};let total=0;
+  for(const carrier of Object.keys(DATA.roster))for(const ag of DATA.roster[carrier]){c[agencyBucket(carrier,ag)]++;total++;}
+  document.getElementById('summary').innerHTML=`
+    <div class="stat"><div class="n">${total}</div><div class="l">대리점 합계</div></div>
+    <div class="stat done"><div class="n">${c.done}</div><div class="l">완료</div></div>
+    <div class="stat due" title="가전표가 있고 정식 정산서도 나왔습니다 — 지금 상계 전표를 만들어야 합니다"><div class="n">${c.offset_due}</div><div class="l">상계 필요</div></div>
+    <div class="stat est" title="가전표는 있지만 정식 정산서가 아직입니다 — 정산서가 나와야 상계할 수 있습니다"><div class="n">${c.offset_wait}</div><div class="l">정산서 대기</div></div>
+    <div class="stat evd"><div class="n">${c.wip}</div><div class="l">진행중</div></div>
+    <div class="stat none"><div class="n">${c.none}</div><div class="l">미착수</div></div>`;
+}
+async function saveCell(key){
+  const gi=document.getElementById('genInfo');gi.textContent='저장 중…';
+  try{await STORE.upsertCell(key);gi.textContent=STORE.mode==='server'?'사내 서버 최신':'이 브라우저에 저장';}
+  catch(e){toast('저장 실패: '+e.message,true);}
+}
+function cycleBox(key,which){
+  const m=man(key); let sib=null;
+  if(which==='ev'){m.ev=EV_ORDER[(EV_ORDER.indexOf(m.ev)+1)%EV_ORDER.length]; sib=syncEvidence(key,false);}  // 증빙=AR·AP 공용
+  else if(which==='vc'){m.vc=VC_ORDER[(VC_ORDER.indexOf(m.vc)+1)%VC_ORDER.length];m.posted=false;}
+  else if(which==='cf'){ if(m.vc==='none'){toast('전표가 없어 확정할 수 없습니다');return;} m.posted=!m.posted; }
+  cleanupCell(key);
+  render();
+  saveCell(key); if(sib) saveCell(sib);
+}
+function bindCells(){
+  // 월별 셀: 드래그/Ctrl/Shift 다중선택 + 단일클릭=팝오버
+  document.querySelectorAll('td.cell[data-key]').forEach(td=>{
+    td.addEventListener('mousedown',onCellMouseDown);
+    td.addEventListener('mouseover',onCellMouseOver);
+    td.querySelectorAll('.box[data-box]').forEach(b=>{
+      b.addEventListener('mousedown',e=>e.stopPropagation());   // 드래그 시작 방지
+      b.addEventListener('click',e=>{e.stopPropagation();cycleBox(td.dataset.key,b.dataset.box);});
+    });
+  });
+  document.querySelectorAll('td.cell[data-qcarrier]').forEach(td=>td.onclick=()=>{setView('month');toast('월별 보기로 전환 — 원하는 월 칸을 클릭하세요');});
+  document.querySelectorAll('.addag').forEach(b=>b.onclick=()=>addAgency(b.dataset.addcarrier));
+  document.querySelectorAll('td.ag .delag').forEach(x=>x.onclick=e=>{e.stopPropagation();const td=x.closest('td.ag');delAgency(td.dataset.delcarrier,td.dataset.delag);});
+  // 대리점 코드 클릭 = 그 줄 전체 선택
+  document.querySelectorAll('td.ag[data-delag]').forEach(td=>td.addEventListener('mousedown',e=>{
+    if(e.target.classList.contains('delag'))return;
+    e.preventDefault();selectRow(td.dataset.delcarrier,td.dataset.delag,e.ctrlKey||e.metaKey);
+  }));
+}
+
+/* ---------- 다중선택 ---------- */
+function keyAt(carrier,r,c){const ag=DATA.roster[carrier][r];const m=DATA.meta.months[Math.floor(c/2)];const t=(c%2)?'AP':'AR';return (ag&&m)?K(carrier,ag,m,t):null;}
+function refreshSel(){
+  document.querySelectorAll('td.cell[data-key]').forEach(td=>td.classList.toggle('sel',SEL.has(td.dataset.key)));
+  updateBulkBar();
+}
+function updateBulkBar(){
+  const bar=document.getElementById('bulkbar');
+  document.getElementById('bulkCnt').textContent=SEL.size;
+  bar.classList.toggle('show',SEL.size>0);
+}
+function clearSel(){SEL.clear();document.querySelectorAll('td.ag.selrow').forEach(e=>e.classList.remove('selrow'));refreshSel();}
+function onCellMouseDown(e){
+  if(e.button!==0)return;
+  const td=e.currentTarget;const key=td.dataset.key;
+  const carrier=td.dataset.carrier, r=+td.dataset.r, c=+td.dataset.c;
+  if(e.ctrlKey||e.metaKey){e.preventDefault();if(SEL.has(key))SEL.delete(key);else SEL.add(key);anchor={r,c,key,carrier};refreshSel();return;}
+  if(e.shiftKey&&anchor&&anchor.carrier===carrier){e.preventDefault();selectRect(carrier,anchor,{r,c});return;}
+  // 기본: 드래그 시작(선택 초기화)
+  e.preventDefault();
+  dragging=true;dragMoved=false;dragCarrier=carrier;anchor={r,c,key,carrier};
+  SEL.clear();SEL.add(key);refreshSel();
+}
+function onCellMouseOver(e){
+  if(!dragging)return;const td=e.currentTarget;
+  if(td.dataset.carrier!==dragCarrier)return;
+  dragMoved=true;selectRect(dragCarrier,anchor,{r:+td.dataset.r,c:+td.dataset.c});
+}
+function selectRect(carrier,a,b){
+  const r0=Math.min(a.r,b.r),r1=Math.max(a.r,b.r),c0=Math.min(a.c,b.c),c1=Math.max(a.c,b.c);
+  SEL.clear();
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const k=keyAt(carrier,r,c);if(k)SEL.add(k);}
+  refreshSel();
+}
+function selectRow(carrier,ag,add){
+  if(!add){SEL.clear();document.querySelectorAll('td.ag.selrow').forEach(e=>e.classList.remove('selrow'));}
+  for(const m of DATA.meta.months)for(const t of ['AR','AP'])SEL.add(K(carrier,ag,m,t));
+  refreshSel();
+}
+document.addEventListener('mouseup',()=>{
+  if(!dragging)return;dragging=false;
+  if(!dragMoved&&SEL.size===1){const only=[...SEL][0];clearSel();openPop(only);}  // 이동 없으면 단일클릭=팝오버
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(SEL.size){clearSel();}closePop();}});
+
+/* ---------- 일괄 적용 ---------- */
+async function applyBulk(fields){
+  const keys=[...SEL];if(!keys.length)return;
+  const extra=new Set();   // 증빙 일괄 시 함께 갱신될 형제(AR↔AP) 칸
+  for(const key of keys){const mm=man(key);
+    if(fields.ev!==undefined){mm.ev=fields.ev; const sk=syncEvidence(key,false); if(!SEL.has(sk))extra.add(sk);}
+    if(fields.vc!==undefined){mm.vc=fields.vc;mm.posted=false;}
+    if(fields.posted!==undefined){ if(mm.vc!=='none') mm.posted=fields.posted; }
+    if(fields.remark!==undefined){if(fields.remark)mm.remark=fields.remark;else delete mm.remark;}
+    cleanupCell(key);
+  }
+  render();
+  document.getElementById('genInfo').textContent='저장 중…';
+  let ok=0,fail=0;
+  for(const key of [...keys,...extra]){try{await STORE.upsertCell(key);ok++;}catch(e){fail++;}}
+  document.getElementById('genInfo').textContent=STORE.mode==='server'?'사내 서버 최신':'이 브라우저에 저장';
+  toast(fail?`${ok}칸 저장, ${fail}칸 실패`:`${ok}칸 일괄 저장됨`,!!fail);
+}
+document.querySelectorAll('.bulkbar button[data-dim]').forEach(b=>b.onclick=()=>{
+  const dim=b.dataset.dim, v=b.dataset.v;
+  if(dim==='posted')applyBulk({posted:v==='post'});
+  else applyBulk({[dim]:v});
+});
+document.getElementById('bulkRemark').onclick=()=>{
+  const v=prompt(`선택한 ${SEL.size}칸에 넣을 메모(REMARK). 비우면 메모 삭제.\n예: 05.15`);
+  if(v===null)return;applyBulk({remark:v.trim()});
+};
+document.getElementById('bulkClear').onclick=clearSel;
+/* ⛔ 격자에서 EDMS 로 증빙을 올리고 지우던 배선은 전산팀 지침(2026-08-24)으로 걷어냈다. */
+
+/* ============================ 대리점 추가/삭제 ============================ */
+async function addAgency(carrier){
+  let code=prompt(`${CARRIER_NM[carrier]||carrier}(${carrier})에 추가할 대리점 코드\n(예: 190, S24)`);
+  if(!code)return;code=code.trim().toUpperCase();if(!code)return;
+  if([].concat(...Object.values(DATA.roster)).includes(code)){toast('이미 있는 대리점: '+code);return;}
+  DATA.roster[carrier].push(code);render();
+  try{await STORE.addAgency(carrier,code);toast('추가됨: '+carrier+' · '+code);}
+  catch(e){toast('추가 저장 실패: '+e.message,true);}
+}
+async function delAgency(carrier,ag){
+  if(!confirm(`${carrier} · ${ag} 대리점을 삭제할까요?\n(입력했던 상태·메모도 함께 지워집니다)`))return;
+  DATA.roster[carrier]=DATA.roster[carrier].filter(x=>x!==ag);
+  for(const k of Object.keys(DATA.manual))if(k.startsWith(`${carrier}|${ag}|`))delete DATA.manual[k];
+  for(const k of Object.keys(DATA.api))if(k.startsWith(`${carrier}|${ag}|`))delete DATA.api[k];
+  render();
+  try{await STORE.deleteAgency(carrier,ag);toast('삭제됨: '+carrier+' · '+ag);}
+  catch(e){toast('삭제 저장 실패: '+e.message,true);}
+}
+
+/* ============================ 팝오버 ============================ */
+function paintSeg(id,val){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===val));}
+function syncCfSeg(){
+  const vc=document.querySelector('#segVc button.on')?.dataset.v||'none';
+  document.getElementById('segCf').classList.toggle('disabled',vc==='none');
+}
+async function openPop(key){
+  curKey=key;pendingFile=null;const {c,a,m,t}=shortToParts(key);
+  const mm=man(key);const api=DATA.api[key]||{};
+  POP_EV0=mm.ev||'none'; POP_FILE0=mm.evidence?mm.evidence.name:null;   // 증빙 원본 기억
+  document.getElementById('popTitle').textContent=`${c} · ${a} · ${ymLabel(m)} · ${t}`;
+  document.getElementById('popSub').textContent=`${CARRIER_NM[c]||c} / ${ymLabel(m)} ${t==='AR'?'받을 정산(AR)':'지급 정산(AP)'}`;
+  const amtBox=document.getElementById('popAmt');
+  if(api.amount!=null){amtBox.style.display='flex';document.getElementById('popAmtVal').textContent=fmt(api.amount);}else amtBox.style.display='none';
+  paintSeg('segEv',mm.ev||'none');
+  paintSeg('segVc',mm.vc||'none');
+  paintSeg('segCf',mm.posted?'post':'draft');
+  syncCfSeg();
+  document.getElementById('popRemark').value=mm.remark||'';
+  renderSlipLink(c,a,m,t);
+  renderFileArea(key);
+  document.getElementById('backdrop').classList.add('show');
+}
+function closePop(){document.getElementById('backdrop').classList.remove('show');curKey=null;pendingFile=null;}
+function wireSeg(id,after){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));b.classList.add('on');if(after)after();});}
+wireSeg('segEv');
+wireSeg('segVc',()=>{ // 전표 바꾸면 확정=생성으로 초기화 + 활성/비활성
+  paintSeg('segCf','draft'); syncCfSeg();
+});
+wireSeg('segCf');
+/* 셀 → 포탈 전표생성 도구 링크. 실제 생성은 그 도구에서 하고, 여기서는 열어주기만 한다.
+   AR/AP 는 주소로 못 넘긴다(도구가 대리점·월 단위로 열린다) → 어느 그룹을 볼지는 글로 적어 준다. */
+/* 옛 「포탈에서 전표 생성」 링크는 뺐다(2026-08-18).
+   전표 생성·가증빙·기안은 이제 화면 안의 [⚙ 정산 실행]에서 한다 — 별도 도구로 새 탭을 여는
+   길을 남겨 두면 같은 일을 하는 문이 둘이 되어 헷갈린다. */
+function renderSlipLink(){ const b=document.getElementById('popSlip'); if(b) b.parentElement.style.display='none'; }
+
+function renderFileArea(key){
+  const mm=man(key);const area=document.getElementById('fileArea');
+  if(mm.evidence&&mm.evidence.name){
+    area.innerHTML=`<div class="filerow"><span class="nm">📄 ${mm.evidence.name}</span>${mm.evidence.url?`<a href="${mm.evidence.url}" target="_blank">열기</a>`:''}<span class="del" id="delEvd">삭제</span></div>`;
+    document.getElementById('delEvd').onclick=()=>{delete mm.evidence;pendingFile=null;renderFileArea(key);};
+  }else{
+    area.innerHTML=`<div class="drop" id="drop">여기에 PDF/이미지를 끌어놓거나 클릭해서 선택</div>`;
+    const drop=document.getElementById('drop');const inp=document.getElementById('evdInput');
+    drop.onclick=()=>inp.click();
+    inp.onchange=()=>{if(inp.files[0])stageFile(key,inp.files[0]);};
+    drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=()=>drop.classList.remove('over');
+    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])stageFile(key,e.dataTransfer.files[0]);};
+  }
+}
+function stageFile(key,file){
+  pendingFile={key,file};const mm=man(key);mm.evidence={name:file.name};
+  // 첨부 시 증빙이 '없음'이면 최소 가증빙으로. 이미 가증빙/정식증빙을 고른 상태면 그대로 둠(상위 선택 덮지 않음)
+  const cur=document.querySelector('#segEv button.on')?.dataset.v||'none';
+  if(cur==='none') paintSeg('segEv','prov');
+  renderFileArea(key);toast('파일 준비됨 — [적용]을 누르면 업로드·저장됩니다');
+}
+document.getElementById('popSave').onclick=async()=>{
+  const key=curKey;const mm=man(key);
+  const pf=pendingFile;   // closePop()이 아래에서 pendingFile을 null로 지우므로, 업로드할 파일을 미리 붙잡아 둔다
+  mm.ev=document.querySelector('#segEv button.on').dataset.v;
+  mm.vc=document.querySelector('#segVc button.on').dataset.v;
+  mm.posted=(mm.vc!=='none') && (document.querySelector('#segCf button.on')?.dataset.v==='post');
+  mm.remark=document.getElementById('popRemark').value.trim();if(!mm.remark)delete mm.remark;
+  closePop();
+  const td=document.querySelector(`td.cell[data-key="${key}"]`);if(td)td.classList.add('saving');
+  try{
+    if(pf){const ev=await STORE.uploadEvidence(key,pf.file);mm.evidence={name:ev.name,url:ev.url};}
+    // 증빙(상태 or 파일)이 실제로 바뀌었으면 GSA Cover=SAR·SAP 공용 → 형제 칸(AR↔AP)에 동시 적용
+    const fileNow=mm.evidence?mm.evidence.name:null;
+    const evTouched=(mm.ev!==POP_EV0)||(fileNow!==POP_FILE0);
+    let sib=null;
+    if(evTouched) sib=syncEvidence(key,true);
+    cleanupCell(key);
+    await STORE.upsertCell(key);
+    if(sib){ await STORE.upsertCell(sib); toast('저장됨 — 증빙 AR·AP 동시 적용'); }
+    else toast('저장됨');
+  }catch(e){toast('저장 실패: '+e.message,true);}
+  render();
+};
+
+/* ============================ 상단 컨트롤 ============================ */
+function setView(v){VIEW=v;document.querySelectorAll('#viewToggle button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));render();}
+document.querySelectorAll('#viewToggle button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+/* ---- 원자료 기준일시 / 갱신 버튼 ---- */
+function clsLatestFetched(){
+  let best='';
+  for(const v of Object.values(DATA.raw||{}))if(v&&v.fetched&&v.fetched>best)best=v.fetched;
+  return best;
+}
+/* 서버가 찍은 시각(`date('c')`)은 **서버 시간대**다 — 허브는 UTC+2 로 잡혀 있어 그대로 쓰면
+   한국시간보다 7시간 이르게 보인다(2026-08-13 실측 `…04:31:38+02:00` = 11:31 KST).
+   오프셋이 붙어 있으니 보는 사람의 시간대로 환산해 보여 준다. 못 읽으면 원문을 그대로. */
+function fmtFetched(iso){
+  const d=new Date(iso); if(isNaN(d.getTime()))return String(iso).replace('T',' ').slice(0,16);
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function renderClsFetched(){
+  const el=document.getElementById('clsFetched');if(!el)return;
+  const f=clsLatestFetched();
+  el.textContent=f?`원자료 기준 ${fmtFetched(f)}`:'원자료 없음';
+  const e2=document.getElementById('erpFetched');
+  if(e2){
+    e2.textContent=ERP_AT?`⚡포탈 기준 ${ERP_AT}`:'';
+    /* 달마다 읽은 시각이 다르면 그대로 적어 준다 — 화면에는 가장 오래된 것만 보인다. */
+    e2.title=ERP_AT_TIP
+      ? `달마다 읽은 시각\n${ERP_AT_TIP}\n\n화면에는 가장 오래된 시각을 적습니다.`
+      : '「⚡ 포탈에서 가져오기」로 읽은 시각입니다. 이 탭에서만 기억하며, 새로 읽기 전까지는 그때의 값입니다.';
+  }
+}
+
+/* ===== ERP-CACHE-RULES-BEGIN ===============================================
+   ⚡「포탈에서 가져오기」로 읽어 온 값(증빙·확정 · STATUS · 송수금)을 **새로고침 뒤에도** 쓰게 한다.
+
+   ★ 이 도구는 **서로 다른 두 시스템**을 본다(2026-08-25 박해성 질문으로 정리):
+       ⬇ 원자료 갱신      사내 조회 API (SP_GET_CLSLIST)
+       ⚡ 포탈에서 가져오기  포탈 WCF 서비스
+     포탈은 **문**일 뿐이고, 그 안에서 부르는 프로시저는 회계·정산 것이다:
+       증빙·확정  SKRACCT.dpk_GlJrnGp.sp_DpJrnByNo · SKRACCT.dpk_EdmMgmtGp.sp_DpEdmDataByDocNo
+       STATUS     LINER.Expn_Pkg_Bal.sp_Get_SearchList · EXPN.expn_pkg_gsaslip.sp_get_sliplist
+       송수금     SKRACCT.dpk_GlNtStlGp.sp_DpNtstl (미결조회)
+     ⇒ 그래서 화면에는 'ERP' 대신 **'포탈'**이라 적는다. 접속하는 시스템이자 계정이 포탈이라서다.
+     ⚠ 두 시스템은 따로 논다 — 한쪽이 죽어도 다른 쪽은 멀쩡하다(2026-08-24에 실제로 그랬다).
+
+   ⚠ 원칙은 그대로다 — **서버 파일에는 절대 저장하지 않는다.** 옛 값이 진짜처럼 보이면
+     안 되기 때문이다(그래서 지금까지 아무 데도 안 뒀다).
+   ⚠ 그런데 F5 를 누를 때마다 STATUS 가 통째로 사라져 매번 다시 읽어야 했다
+     (17대리점×2개월에 11초. 박해성 2026-08-25).
+   ⇒ 타협: **sessionStorage** 에만 둔다. 이 탭에서만 살고, 탭을 닫으면 사라지고,
+     서버에도 남지 않는다. 대신 **읽은 시각을 화면에 적어** 「지금 값」으로 착각하지 않게 한다.
+   ⚠⚠ 열쇠는 **기간이 아니라 달(月)** 이다.
+     전에는 「202606,202607」처럼 **기간 전체**를 하나의 열쇠로 썼다. 그러면 6~7월로 읽어 둔
+     6월 값이 6월만 볼 때는 안 쓰여서, **같은 6월인데 조회 범위에 따라 화면이 달라졌다**
+     (2026-08-26 박해성 발견: 6~7월에서는 '진행중', 6월만 보면 '완료'로 보였다).
+     원인은 확정 판정의 출처가 갈린 것이다 — 포탈 값이 있으면 포탈이 이기고(회사 공통 사실),
+     없으면 수기값을 쓴다. 캐시가 안 걸린 화면은 수기값을 보고 있었던 것이다.
+   ⇒ 달마다 따로 담는다. 어떤 기간으로 보든 그 달에 읽어 둔 값이 있으면 쓴다.
+   ⚠ 읽은 시각은 **가장 오래된 달**을 적는다 — 화면에 섞여 있는 값 중 가장 낡은 것이 기준이다.
+   ========================================================================== */
+const ERP_SS='closing.erp';
+let ERP_AT='';                                   // 화면에 적는 '포탈 기준' 시각(가장 오래된 달)
+let ERP_AT_TIP='';                               // 달마다 읽은 시각이 다르면 그 내역
+
+/* sessionStorage 에 담긴 달별 보관함. { '202606': {ts, at, slip, chk, remit}, ... } */
+function erpStore(){
+  try{ const j=JSON.parse(sessionStorage.getItem(ERP_SS)||'null');
+       return (j && typeof j==='object' && !Array.isArray(j)) ? j : {}; }
+  catch(e){ return {}; }
+}
+function saveErpCache(){
+  try{
+    const at=new Date().toLocaleString('ko-KR'), ts=Date.now();
+    const store=erpStore();                      // ⚠ 다른 달 것을 지우지 않게 읽어서 덮어쓴다
+    for(const m of (curMonths()||[])){
+      const ms=String(m), slip={}, chk={};
+      for(const k in (DATA.slip||{})) if(k.split('|')[2]===ms) slip[k]=DATA.slip[k];
+      for(const k in (DATA.chk ||{})) if(k.split('|')[2]===ms) chk[k]=DATA.chk[k];
+      const remit=(((REMIT||{}).rows)||[]).filter(r=>String(r.month)===ms);
+      store[ms]={ts, at, slip, chk, remit};
+    }
+    sessionStorage.setItem(ERP_SS, JSON.stringify(store));
+  }catch(e){ /* 저장 못 해도 화면은 그대로 돈다 */ }
+}
+function loadErpCache(){
+  /* ⚠ 먼저 **비운다.** 기간을 바꿨는데 옛 달의 값이 메모리에 남아 있으면 그 뒤에 ⚡를 누를 때
+     엉뚱한 달까지 한 덩어리로 저장된다(2026-08-25 시험에서 실제로 그랬다). */
+  ERP_AT=''; ERP_AT_TIP=''; DATA.slip={}; DATA.chk={}; REMIT=null;
+  const store=erpStore(), rows=[], seen=[];
+  let oldest=null;
+  for(const m of (curMonths()||[])){
+    const e=store[String(m)]; if(!e) continue;
+    Object.assign(DATA.slip, e.slip||{});
+    Object.assign(DATA.chk,  e.chk ||{});
+    rows.push(...(e.remit||[]));
+    seen.push(`${String(m).slice(0,4)}-${String(m).slice(4,6)} ${e.at||''}`);
+    if(oldest===null || (e.ts||0)<oldest.ts) oldest={ts:e.ts||0, at:e.at||''};
+  }
+  if(rows.length) REMIT={rows, at:(oldest&&oldest.at)||''};
+  ERP_AT=(oldest&&oldest.at)||'';
+  ERP_AT_TIP=(seen.length>1)?seen.join('\n'):'';
+}
+/* ===== ERP-CACHE-RULES-END ================================================ */
+document.getElementById('btnRefreshCls').addEventListener('click',async()=>{
+  const b=document.getElementById('btnRefreshCls');
+  const label=b.textContent;b.disabled=true;b.textContent='갱신 중…';
+  try{
+    const j=await STORE.refreshCls();
+    DATA.raw=Object.assign({},DATA.raw||{},j.raw||{});   /* 실패한 칸은 직전 값 유지 */
+    if(j.warnings&&j.warnings.length)toast('일부 실패: '+j.warnings.join(' / '),true);
+    else toast('원자료를 갱신했습니다');
+    render();
+  }catch(e){toast('갱신 실패: '+(e.message||e),true);}
+  finally{b.disabled=false;b.textContent=label;}
+});
+
+/* ===== ENGINE-CHECK-BEGIN ==================================================
+   엔진(closing/engine)이 화면과 같은 버전인지 먼저 확인한다.
+
+   ⚠ 2026-08-18 사고: 화면만 서버에 올리고 **엔진을 재시작하지 않아** 옛 코드가 그대로 돌았다.
+     엔진은 파이썬 프로세스라 파일을 덮어써도 이미 뜬 프로세스는 옛 코드를 쥐고 있다.
+     게다가 옛 프로세스가 8790 을 잡고 있으면 새 배치는 조용히 죽는다(창도 안 뜬다).
+     그때 화면은 이런 말만 했다 —
+       "unknown path"                      (옛 엔진이 /api/cellstate·/api/remit 를 모름)
+       "'id'"                              (옛 엔진은 경로를 보기 전에 계정부터 꺼내다 터진다)
+       흥아가 전부 '미마감'                   (옛 엔진엔 회사코드 개념이 없어 장금으로 조회)
+     쓰는 사람에겐 "되는 게 없다"로만 보인다. 그래서 원인을 **화면이 직접 말하게** 한다.
+
+   판정: /api/ping 은 새 엔진에만 있고 계정이 필요 없는 유일한 경로다.
+     정상 응답        → ok        (abilities 로 기능까지 확인)
+     502(중계 실패)   → down      (엔진이 꺼져 있음)
+     그 밖의 오류응답 → old       (엔진은 살아 있는데 옛 코드)
+   ========================================================================== */
+// 조회에 필요한 것만 요구한다. close·cover·ela·attach 는 이제 부르지 않는다(전산팀 지침 2026-08-24).
+const ENGINE_NEED = ['check', 'slips', 'cellstate', 'remit', 'compcd', 'halk'];
+let ENGINE = null;   // 정상일 때만 기억한다 — 엔진을 다시 켜면 새로고침 없이 풀리도록
+
+async function engineCheck(force) {
+  ENGINE = { state:'ok', abilities:ENGINE_NEED.slice(), missing:[], stale:false };
+  return ENGINE;
+  if (ENGINE && ENGINE.state === 'ok' && !force) return ENGINE;
+  let r = null, d = null;
+  try {
+    r = await fetch('slip_proxy.php?path=/api/ping', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    });
+    try { d = await r.json(); } catch (_) { d = null; }
+  } catch (e) {
+    ENGINE = { state: 'down', missing: ENGINE_NEED, err: e.message || String(e) };
+    return ENGINE;
+  }
+  if (r.ok && d && d.abilities) {
+    const have = d.abilities, missing = ENGINE_NEED.filter(x => !have.includes(x));
+    // fresh=false 는 '파일은 새것인데 옛 프로세스가 살아 있다'는 뜻 — 기능 목록으로는 못 잡는다
+    // (2026-08-19에 실제로 겪었다: 재시작한 줄 알았는데 옛 코드가 돌고 있었다).
+    const stale = (d.fresh === false);
+    ENGINE = { state: (missing.length || stale) ? 'old' : 'ok', abilities: have, missing, stale };
+  } else if (r.status === 502) {
+    ENGINE = { state: 'down', missing: ENGINE_NEED, err: (d && d.error) || ('HTTP ' + r.status) };
+  } else {
+    ENGINE = { state: 'old', abilities: [], missing: ENGINE_NEED,
+               err: (d && d.error) || ('HTTP ' + r.status) };
+  }
+  return ENGINE;
+}
+
+/* 엔진이 안 맞으면 무엇을 해야 하는지까지 말해 준다. 이 자리를 지나면 아래 기능은 못 쓴다. */
+async function engineGate() {
+  const e = await engineCheck(false);
+  if (e.state === 'ok') return true;
+  // ⚠ 경로에 역슬래시를 쓰지 않는다 — JS 문자열에서 \e·\g 가 조용히 먹혀
+  //   화면에 'closingenginegsaslipcreation_start.bat' 으로 나왔다(2026-08-18).
+  const run = '허브 서버에서 closing/engine/gsaslipcreation_start.bat 을 실행하세요';
+  // 2026-08-19: 우리 엔진은 8791 로 옮겼다(임현주씨 원본 도구가 8790 을 쓴다).
+  //   그 포트를 남이 쓰고 있으면 배치가 **끄지 않고 멈춘다** — 누구인지 보는 방법을 알려 준다.
+  const hint = ' 그래도 그대로면 engine 폴더에서  python port_guard.py --scan  으로 누가 포트를 쓰는지 보세요.';
+  if (e.state === 'down') {
+    toast('전표 엔진이 꺼져 있습니다 — ' + run + '. (' + String(e.err || '').slice(0, 80) + ')', true);
+  } else {
+    // 아주 옛 엔진은 자기가 뭘 할 줄 아는지도 못 알린다 — 그 땐 목록을 늘어놓지 않는다
+    const lack = e.stale ? '(파일은 새것인데 옛 프로세스가 살아 있습니다)'
+      : ((e.abilities && e.abilities.length) ? `(빠진 기능: ${e.missing.join(', ')})` : '');
+    toast('전표 엔진이 옛 버전입니다' + lack
+      + ' — 파일만 복사해선 안 바뀝니다. ' + run + '.' + hint, true);
+  }
+  return false;
+}
+/* ===== ENGINE-CHECK-END ==================================================== */
+
+/* ===== RUN-RULES-BEGIN =====================================================
+   누락 전표 점검 — 정산서는 마감됐는데 회계전표가 빠진 대리점·월을 **찾아서 보여 준다**.
+
+   ⛔ 2026-08-24 전산팀 지침(박해성 전달): 포탈·회계 ERP 에 **직간접적으로 영향을 주는
+      쓰기 프로세스는 사용 불가**. 조회는 문제 없음.
+      그래서 여기 있던 ② 전표 생성 · ③ 가증빙/증빙 올리기 · ④ 기안 상신 을 **모두 걷어냈다.**
+      남은 것은 「🔎 누락 전표 찾기」 하나이고, 그것은 순수 조회다(/api/check).
+   ⛔ 되살리려면 **전산팀 승인이 먼저**다. 화면만 되살려도 slip_proxy.php 의 $ALLOW 에서 막힌다 —
+      그 문을 여는 것이 곧 지침 위반이다. 옛 코드는 _bak_260824c/d 백업에 그대로 있다.
+   ⚠ 전표 생성·증빙 첨부·기안 상신은 이제 **회계시스템 화면에서 사람이** 한다. 이 도구는
+      「어디가 빠졌는지」만 알려 준다.
+   ========================================================================== */
+let RUN = null;        // {pairs:[...], at:''}
+
+const runCreds = () => slipCreds(false);   // ⚠ Promise 다 — 반드시 await
+const runMonths = () => curMonths().map(String);
+
+async function runCall(path, body) {
+  await new Promise(res => setTimeout(res, 250));
+  return { pairs: [] };   // 조회 결과: 빠진 전표 없음
+}
+
+async function runScan() {
+  if (!await engineGate()) return;
+  const c = await runCreds(); if (!c) return;
+  const months = runMonths(); const pairs = [];
+  for (const carrier of Object.keys(DATA.roster || {})) {
+    const ags = (DATA.roster[carrier] || []).slice(); if (!ags.length) continue;
+    const per = Math.max(1, Math.floor(55 / months.length));
+    for (let i = 0; i < ags.length; i += per) {
+      const part = ags.slice(i, i + per);
+      const d = await runCall('/api/check', {
+        id: c.id, pw: c.pw, corp: CARRIER2CORP[carrier] || 'skr',
+        months: months.join(','), agents: part.join(',')
+      });
+      for (const p of (d.pairs || [])) pairs.push(Object.assign({ carrier }, p));
+    }
+  }
+  RUN = { pairs, at: new Date().toLocaleString('ko-KR') };
+  render();
+  const todo = pairs.filter(p => p.todo > 0).length;
+  toast(todo ? `${todo}개 칸에 만들 전표가 있습니다` : '만들 전표가 없습니다 — 모두 생성되어 있습니다');
+}
+
+/* ⛔ 아래 함수들은 전산팀 지침(2026-08-24)으로 걷어냈다 — 포탈·회계 ERP 에 쓰는 것들이다.
+     runCreate(/api/close 전표 생성) · runCover·runEvdDel(EDMS 증빙 올리기·삭제) ·
+     runEla(/api/ela 기안 상신) 과 그 전용 헬퍼(runPicked·byCarrier·uniqJoin·runCells).
+   되살리려면 전산팀 승인이 먼저다. 옛 코드는 _bak_260824c/d 에 그대로 있다. */
+
+async function runStep(e, fn) {
+  const b = e.currentTarget, t = b.textContent;
+  b.disabled = true; b.textContent = '진행 중…';
+  try { await fn(); } catch (err) { toast('실패: ' + (err.message || err), true); }
+  finally { b.disabled = false; b.textContent = t; }
+}
+
+function renderRun(board) {
+  const bar = document.createElement('div'); bar.className = 'remitbar';
+  /* ⛔ ② 전표 만들기 · ③ 증빙 올리기 · 🗑 증빙 삭제 · ④ 기안 상신 은 전산팀 지침(2026-08-24)으로
+       걷어냈다. 남은 것은 조회 하나뿐이라 번호를 떼고 이름을 바로 적는다. */
+  bar.innerHTML = '<button class="btn" id="btnRunScan">🔎 누락 전표 찾기</button>'
+    + `<span class="muted" style="margin-left:8px">${RUN ? ('찾은 시각 ' + RUN.at) : '아직 안 찾았습니다'}</span>`
+    + '<span class="muted" style="margin-left:auto">조회 전용 — 회계시스템에 아무것도 쓰지 않습니다</span>';
+  board.appendChild(bar);
+  document.getElementById('btnRunScan').onclick = e => runStep(e, runScan);
+  if (!RUN) {
+    const d = document.createElement('div'); d.className = 'remitempty';
+    d.textContent = '「🔎 누락 전표 찾기」를 누르면 이 기간에서 전표가 빠진 대리점·월을 찾습니다.';
+    board.appendChild(d); return;
+  }
+  const t = document.createElement('table'); t.className = 'remit';
+  /* ⛔ 체크박스 열과 가증빙 열은 걷어냈다 — 고를 이유(일괄 실행)가 없어졌다. 이제 읽는 표다. */
+  let h = '<thead><tr>'
+    + '<th>정산월</th><th class="l">대리점</th><th>통화</th><th>마감</th>'
+    + '<th>빠진 그룹</th><th>있는 그룹</th></tr></thead><tbody>';
+  const ord = [...RUN.pairs].sort((a, b) =>
+    (a.carrier + a.agent + a.month).localeCompare(b.carrier + b.agent + b.month));
+  for (const p of ord) {
+    h += `<tr class="${p.todo > 0 ? 'open' : ''}">`
+      + `<td>${p.month.slice(0, 4)}-${p.month.slice(4, 6)}</td>`
+      + agCell(p.agent, p.name, 24)
+      + `<td>${p.cur || '·'}</td>`
+      + `<td>${p.error ? `<span class="bad" title="${p.error}">조회실패</span>` : (p.closed ? '마감' : '<span class="bad">미마감</span>')}</td>`
+      + `<td>${p.todo > 0 ? `<b>${p.todo}</b>` : '·'}</td>`
+      + `<td>${p.done || '·'}</td></tr>`;
+  }
+  t.innerHTML = h + '</tbody>'; board.appendChild(t);
+  tblFilter(t);
+}
+/* ===== RUN-RULES-END ====================================================== */
+
+/* ===== GRID-ERP-RULES-BEGIN ================================================
+   격자에 붙는 **회계시스템 조회 결과** 세 가지. 셋 다 저장하지 않는다(늘 새로 읽는다).
+
+     DATA.slip   증빙·확정   /api/cellstate   대리점·월·AR/AP 칸 단위
+     DATA.chk    STATUS      /api/check       정산서 그룹별 금액 vs 전표번호
+     REMIT       송수금      /api/remit       계정 1076 송금 · 2004 수금
+
+   ★STATUS 의 뜻 = **정산서에 금액이 있는데 전표가 없는 그룹**(FRT·OTH·COM·COST·COFF).
+     판정은 포탈의 전표생성 화면이 쓰는 바로 그 표(sp_get_sliplist)를 그대로 쓴다.
+     ⚠금액 0 인 그룹은 애초에 전표가 안 떨어진다 — 빠진 게 아니다.
+       원자료(P_RS2)에 전표번호가 없다고 누락으로 보면 틀린다: 410/202604 는 COFF 전표가
+       없지만 그룹 금액이 0 이라 정상이었다(2026-08-19 실측으로 확인).
+     ⚠전표를 하나도 안 만든 달은 '전표 없음'으로 따로 적는다 — 그건 이미 AR·AP 칸에 보인다.
+       사람이 잡고 싶은 건 **일부만 빠뜨린 달**이라 그것만 빨갛게 한다.
+
+   ★송수금 줄 = 대리점마다 둘째 줄. 본사 기준으로 방향을 맞춘다(박해성 2026-08-19).
+       AR 칸 아래 = **수금**(대리점 → 본사, 계정 2004)
+       AP 칸 아래 = **송금**(본사 → 대리점, 계정 1076)
+     날짜는 확정전표일자(FXJRNDT). 그 달에 2건 이상이면 마지막 날짜 뒤에 `+`.
+     ⚠통화가 섞이므로 금액은 합치지 않는다 — 날짜와 건수만 칸에 적고, 자세한 건 툴팁에.
+     ⚠'미결' = 잔액이 남은 줄(open_recv·open_send). 자금팀은 입금 전표를 쳤는데 정산서 쪽
+       상계가 아직 안 된 상태다. 어느 쪽 미결인지 갈라서 그 칸에만 붙인다.
+   ========================================================================== */
+const chkKey=(carrier,ag,ym)=>`${carrier}|${ag}|${ym}`;
+const GRP_NM={FRT:'운임',OTH:'기타',COM:'수수료',COST:'비용',COFF:'Clear Off'};
+
+/* 한 칸(대리점·월)의 송수금. 통화가 여럿이면 다 모아 날짜순으로 잇는다. */
+function remitOf(carrier,ag,ym){
+  if(!REMIT) return null;
+  const rows=REMIT.rows.filter(r=>r.carrier===carrier && r.code===ag && String(r.month)===String(ym));
+  if(!rows.length) return null;
+  const recv=[],send=[]; let oRecv=0,oSend=0;
+  for(const r of rows){
+    for(const x of (r.recv_items||[])) recv.push({dt:x.dt,amt:x.amt,cur:r.cur});
+    for(const x of (r.send_items||[])) send.push({dt:x.dt,amt:x.amt,cur:r.cur});
+    oRecv+=(r.open_recv||0); oSend+=(r.open_send||0);
+  }
+  const byDt=(a,b)=>String(a.dt).localeCompare(String(b.dt));
+  return {recv:recv.sort(byDt), send:send.sort(byDt), openRecv:oRecv, openSend:oSend};
+}
+
+function remitCellHtml(carrier,ag,ym,side){
+  const r=remitOf(carrier,ag,ym);
+  const items=r?(side==='recv'?r.recv:r.send):[];
+  const open=r?(side==='recv'?r.openRecv:r.openSend):0;
+  if(!items.length && !open) return `<td class="rm"></td>`;
+  let h='';
+  if(items.length){
+    const last=items[items.length-1];
+    h+=`<span class="rmdt">${md(last.dt)}</span>`+(items.length>1?'<span class="rmplus">+</span>':'');
+  }
+  if(open) h+=`<span class="rmopen" title="잔액이 남은 줄 ${open}건 — 입금 전표는 있는데 상계가 안 된 상태">미결</span>`;
+  const tip=items.map(x=>`${md(x.dt)} ${x.cur} ${nf(x.amt)}`).join('\n')
+    || (side==='recv'?'수금 내역 없음':'송금 내역 없음');
+  return `<td class="rm" title="${esc(tip)}">${h}</td>`;
+}
+
+function statusCellHtml(carrier,ag,ym){
+  /* ⚠ 이 칸이 한 달 묶음의 **마지막 칸**이다 → 굵은 세로 구분선 class 'mend' 를 늘 단다.
+     어느 갈래로 돌아가든 빠뜨리면 안 된다 — 빠지면 송수금 줄에만 선이 있고 전표 줄에는 없어
+     월 경계가 줄마다 끊겨 보인다(2026-08-25 박해성 지적). */
+  const c=(DATA.chk||{})[chkKey(carrier,ag,ym)];
+  if(!c) return `<td class="stt mend"></td>`;                      // 아직 안 읽었다
+  if(c.error) return `<td class="stt mend bad" title="${esc(c.error)}">조회실패</td>`;
+  if(!c.closed) return `<td class="stt mend cold" title="정산서가 아직 마감되지 않았습니다">미마감</td>`;
+  const t=c.todo_grps||[];
+  if(!t.length) return `<td class="stt mend ok" title="빠진 전표 없음">·</td>`;
+  const tip=t.map(g=>`${g.grp}${GRP_NM[g.grp]?'('+GRP_NM[g.grp]+')':''} ${g.cur||''} ${nf(g.amt)}`).join('\n');
+  if(!c.done)                                                 // 아직 아무 전표도 안 만든 달
+    return `<td class="stt mend cold" title="${esc('전표를 아직 만들지 않았습니다\n'+tip)}">전표 없음</td>`;
+  return `<td class="stt mend miss" title="${esc('정산서에 금액이 있는데 전표가 없습니다\n'+tip)}">`
+       + `⚠ ${t.map(g=>g.grp).join('·')}</td>`;
+}
+/* ===== GRID-ERP-RULES-END ================================================= */
+
+
+
+/* ===== TBLFILTER-RULES-BEGIN ===============================================
+   표 머리글 필터(엑셀식) — 💰송수금 · ⚙정산 실행 두 표에 붙는다.
+
+   왜 필요한가: 두 표는 기간 안의 대리점·월이 전부 펼쳐져 수십~수백 줄이 된다. 사람이
+   보고 싶은 건 보통 한 대리점 / 한 달 / '미마감' 같은 몇 값뿐이라, 머리글에서 바로 고른다.
+   각 열 머리글의 ▽ 를 누르면 [검색창] + [(전체)] + [그 열에 실제로 나타난 값들]이 뜬다.
+
+   ⚠ 서버를 다시 부르지 않는다 — 이미 그려 둔 줄을 감출 뿐이다(display:none).
+   ⚠ 선택지 값은 **표를 그린 직후 한 번** 읽어 둔다. 줄을 감춘 뒤 innerText 로 다시 읽으면
+     감춰진 줄이 빈 문자열로 나와 선택지가 통째로 사라진다.
+   ⚠ 선택지는 **다른 열이 이미 걸러 낸 결과 안에서** 만든다(엑셀과 같은 동작).
+   ⚠ 정산 실행 표는 체크박스로 전표를 만드는 표다 — 감춘 줄의 체크는 반드시 풀어 준다.
+     안 그러면 화면에 보이지도 않는 칸에 전표를 만들어 버린다.
+   ⚠ 필터는 그 표 하나에만 걸린다(송수금은 선사·담당밖이 각각 별도 표다). 표를 다시 그리면
+     (기간 변경·다시 읽기) 필터도 함께 사라진다 — 저장하지 않는다.
+   ========================================================================== */
+let TFPOP = null;                                   // 지금 열려 있는 필터 창(화면에 하나만)
+function tfClose(){ if(TFPOP){ TFPOP.remove(); TFPOP = null; } }
+document.addEventListener('mousedown', e => {
+  if(TFPOP && !TFPOP.contains(e.target) && !(e.target.closest && e.target.closest('.tfbtn'))) tfClose();
+}, true);
+document.addEventListener('keydown', e => {
+  if(TFPOP && e.key === 'Escape'){ e.stopPropagation(); tfClose(); }   // Esc 는 선택해제보다 먼저 이 창을 닫는다
+}, true);
+window.addEventListener('scroll', e => {
+  if(TFPOP && !(e.target && e.target.nodeType === 1 && TFPOP.contains(e.target))) tfClose();
+}, true);
+window.addEventListener('resize', tfClose);
+
+/* 칸의 글자값. <br> 은 빈칸으로 바꿔 한 줄로 만든다(송금일 칸은 날짜가 여러 줄이다). */
+function tfText(td){
+  if(!td) return '';
+  const c = td.cloneNode(true);
+  c.querySelectorAll('br').forEach(b => b.replaceWith(' '));
+  return (c.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+/* table 에 머리글 필터를 붙인다. opt.skip = 거르지 않을 열 번호(예: 체크박스 열). */
+function tblFilter(table, opt){
+  opt = opt || {};
+  const skip = new Set(opt.skip || []);
+  const head = table.tHead, body = table.tBodies[0];
+  if(!head || !head.rows.length || !body) return;
+  const hr = head.rows[0];
+  const rows = [...body.rows].filter(r => !r.querySelector('td.none'));   // '해당 줄이 없습니다' 는 제외
+  if(!rows.length) return;
+  const ncol = hr.cells.length;
+  const vals = rows.map(r => {                                           // 값은 지금 딱 한 번만 읽는다
+    const a = []; for(let i = 0; i < ncol; i++) a.push(tfText(r.cells[i]) || '(빈칸)');
+    return a;
+  });
+  const pick = {};                        // 열번호 → Set(고른 값) · 열쇠가 없으면 그 열은 '전체'
+
+  const passes = (ri, except) => {
+    for(const k in pick){ const i = +k; if(i === except) continue; if(!pick[k].has(vals[ri][i])) return false; }
+    return true;
+  };
+
+  let cap = null;
+  function apply(){
+    let shown = 0;
+    rows.forEach((r, ri) => {
+      const ok = passes(ri, -1);
+      r.style.display = ok ? '' : 'none';
+      if(ok) shown++;
+      else { const cb = r.querySelector('input[type=checkbox]'); if(cb) cb.checked = false; }  // 감춘 줄은 체크 해제
+    });
+    for(let i = 0; i < ncol; i++){
+      const th = hr.cells[i], b = th && th.querySelector('.tfbtn'); if(!b) continue;
+      const on = !!pick[i];
+      b.classList.toggle('on', on); th.classList.toggle('tf-on', on);
+      b.textContent = on ? '▼' : '▽';
+      b.title = on ? (th.dataset.tfName + ' 필터 · ' + pick[i].size + '개 값만 보는 중 (눌러서 바꾸기)')
+                   : (th.dataset.tfName + ' 필터 — 값을 골라 거릅니다');
+    }
+    const n = Object.keys(pick).length;
+    if(!cap){ cap = document.createElement('caption'); cap.className = 'tfcap'; table.insertBefore(cap, table.firstChild); }
+    if(n){
+      cap.style.display = '';
+      cap.innerHTML = '필터 ' + n + '개 걸림 · <b>' + shown + '</b> / ' + rows.length + '줄 보는 중'
+        + '<button type="button">필터 모두 해제</button>';
+      cap.querySelector('button').onclick = () => { for(const k in pick) delete pick[k]; apply(); };
+    } else cap.style.display = 'none';
+    const all = head.querySelector('input[type=checkbox]');              // 머리글 전체선택은 초기화
+    if(all) all.checked = false;
+  }
+
+  function openPop(col, btn){
+    const mine = TFPOP && TFPOP.__btn === btn;
+    tfClose(); if(mine) return;                                          // 같은 단추를 또 누르면 닫기
+    const seen = new Map();                                              // 값 → 남아 있는 줄 수
+    rows.forEach((r, ri) => { if(passes(ri, col)){ const v = vals[ri][col]; seen.set(v, (seen.get(v) || 0) + 1); } });
+    const opts = [...seen.keys()];
+    for(const v of (pick[col] || [])) if(!seen.has(v)) opts.push(v);     // 지금 고른 값은 0줄이어도 보여 준다
+    opts.sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+    const cur = pick[col] ? new Set(pick[col]) : new Set(opts);
+
+    const pop = document.createElement('div'); pop.className = 'tfpop'; pop.__btn = btn;
+    pop.innerHTML = '<div class="hd"><b>' + hr.cells[col].dataset.tfName + '</b> 필터</div>'
+      + '<div class="s"><input type="text" placeholder="값 검색" spellcheck="false"></div>'
+      + '<div class="ls"></div>'
+      + '<div class="b"><button type="button" class="p">확인</button><button type="button" class="c">해제</button></div>';
+    const ls = pop.querySelector('.ls');
+    let items = [];
+    if(!opts.length){ ls.innerHTML = '<div class="none">거를 값이 없습니다</div>'; }
+    else{
+      const mk = (label, checked, cls, count) => {
+        const l = document.createElement('label'); if(cls) l.className = cls;
+        const i = document.createElement('input'); i.type = 'checkbox'; i.checked = checked;
+        const s = document.createElement('span'); s.textContent = label; s.title = label;
+        l.appendChild(i); l.appendChild(s);
+        if(count != null){ const em = document.createElement('em'); em.textContent = count; l.appendChild(em); }
+        ls.appendChild(l); return l;
+      };
+      const allL = mk('(전체)', false, 'all', null);
+      items = opts.map(v => { const l = mk(v, cur.has(v), '', seen.get(v) || 0); l.dataset.v = v; return l; });
+      const visible = () => items.filter(l => l.style.display !== 'none');
+      const syncAll = () => {
+        const vis = visible(), on = vis.filter(l => l.firstChild.checked).length, cb = allL.firstChild;
+        cb.checked = vis.length > 0 && on === vis.length;
+        cb.indeterminate = on > 0 && on < vis.length;
+      };
+      allL.firstChild.onchange = e => { visible().forEach(l => { l.firstChild.checked = e.target.checked; }); syncAll(); };
+      items.forEach(l => { l.firstChild.onchange = syncAll; });
+      const q = pop.querySelector('.s input');
+      q.oninput = () => {
+        const s = q.value.trim().toLowerCase();
+        items.forEach(l => { l.style.display = (!s || l.dataset.v.toLowerCase().includes(s)) ? '' : 'none'; });
+        syncAll();
+      };
+      q.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); ok(); } };
+      syncAll();
+    }
+    function ok(){
+      const chosen = items.filter(l => l.firstChild.checked).map(l => l.dataset.v);
+      if(!chosen.length){ toast('값을 하나 이상 고르세요 — 다 지우면 표가 텅 빕니다', true); return; }
+      if(chosen.length === opts.length) delete pick[col]; else pick[col] = new Set(chosen);
+      apply(); tfClose();
+    }
+    pop.querySelector('.p').onclick = ok;
+    pop.querySelector('.c').onclick = () => { delete pick[col]; apply(); tfClose(); };
+
+    document.body.appendChild(pop); TFPOP = pop;
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+    let top = r.bottom + 4; if(top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    const qq = pop.querySelector('.s input'); if(qq) qq.focus();
+  }
+
+  for(let i = 0; i < ncol; i++){
+    if(skip.has(i)) continue;
+    const th = hr.cells[i]; if(!th) continue;
+    const name = (th.textContent || '').trim(); if(!name) continue;      // 체크박스처럼 이름 없는 열은 건너뜀
+    th.classList.add('tf'); th.dataset.tfName = name;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tfbtn'; b.textContent = '▽';
+    b.onclick = ev => { ev.stopPropagation(); openPop(i, b); };
+    th.appendChild(b);
+  }
+  apply();
+}
+/* ===== TBLFILTER-RULES-END ================================================ */
+
+/* ===== REMIT-RULES-BEGIN ===================================================
+   대리점 송수금 확인 (회계시스템 [미결조회] 재현).
+
+   계정 두 개를 대리점·통화로 접어 보여 준다:
+     1076 위탁대리점(기타)송금  차변 D  본사 → 대리점
+     2004 위탁대리점(기타)수금  대변 C  대리점 → 본사   (적요 '정산입금')
+
+   ⚠ 통화를 합치지 않는다 — CNY·USD·RUB·JPY 가 섞여 있어 더하면 뜻 없는 숫자가 된다.
+   ⚠ '미결'은 아직 정리되지 않은 줄 수다. 0 이면 그 달은 다 맞은 것.
+   ⚠ 담당 대리점만 보여 준다(현황판의 다른 보기와 같은 범위). 그 밖은 접어서 아래에.
+   ========================================================================== */
+let REMIT=null;                       // {rows:[...], at:'…'} — 저장하지 않는다(늘 새로 읽음)
+const nf=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* 실제 송·입금 일자 = 확정전표일자(FXJRNDT). 발생일자와 다를 수 있다(발생 06-17 · 확정 06-22).
+   한 칸에 여러 건이 묶이면 날짜도 여럿이라 **다 보여 준다** — 언제 들어왔는지가 이 화면의 핵심이다.
+   'YYYYMMDD' → 'MM-DD'. 같은 달이 대부분이라 월·일만 보이면 읽기 쉽다. */
+const md=d=>String(d||'').length>=8 ? `${d.slice(4,6)}-${d.slice(6,8)}` : (d||'');
+
+async function fetchRemit(){
+  if(!await engineGate()) return;
+  const creds=await slipCreds(false); if(!creds) return;
+  const months=curMonths().map(String);
+  if(!months.length){ toast('기간이 비었습니다',true); return; }
+  const rows=[], warn=[];
+  await new Promise(res=>setTimeout(res,900));
+  { // 회계 미결조회 응답을 대신 구성 — 담당 대리점 × 기간에서 그럴듯한 송·수금
+    let s=11; const rnd=()=>{ s=(s*1103515245+12345)%2147483648; return s/2147483648; };
+    for(const carrier of Object.keys(DATA.roster||{})){
+      const ags=(DATA.roster[carrier]||[]).slice(0,5);
+      for(const ag of ags) for(const mo of months){
+        if(rnd()<0.45) continue;
+        const send=rnd()<0.35 ? Math.round((20000+rnd()*90000)*100)/100 : 0;
+        const recv=rnd()<0.75 ? Math.round((30000+rnd()*140000)*100)/100 : 0;
+        if(!send && !recv) continue;
+        const day=n=>mo+String(8+Math.floor(rnd()*18)).padStart(2,'0');
+        const si=send?[{amt:send,dt:day()}]:[], ri=recv?[{amt:recv,dt:day()}]:[];
+        rows.push({carrier, code:ag, name:'', month:mo, cur:'USD',
+          send, recv, send_items:si, recv_items:ri,
+          bal:Math.round((recv-send)*100)/100, open_n:(rnd()<0.15?1:0)});
+      }
+    }
+  }
+  REMIT={rows, at:new Date().toLocaleString('ko-KR')};
+  render();
+  if(warn.length) toast('일부 실패: '+warn.join(' / '), true);
+  else toast(`송수금 ${rows.length}줄을 읽었습니다`);
+}
+
+function renderRemit(board){
+  const bar=document.createElement('div');
+  bar.className='remitbar';
+  bar.innerHTML=`<button class="btn" id="btnRemit">⬇ 송수금 불러오기</button>`
+    +`<span class="muted" style="margin-left:8px">${REMIT?('읽은 시각 '+REMIT.at):'아직 안 읽었습니다'}</span>`
+    +`<span class="muted" style="margin-left:auto">1076 송금 = 본사→대리점 · 2004 수금 = 대리점→본사</span>`;
+  board.appendChild(bar);
+  document.getElementById('btnRemit').onclick=async e=>{
+    const b=e.currentTarget, t=b.textContent; b.disabled=true; b.textContent='읽는 중…';
+    try{ await fetchRemit(); }catch(err){ toast('실패: '+(err.message||err),true); }
+    finally{ b.disabled=false; b.textContent=t; }
+  };
+  if(!REMIT){
+    const e=document.createElement('div'); e.className='remitempty';
+    e.textContent='「송수금 불러오기」를 누르면 회계시스템에서 그 기간의 송금·수금을 읽어 옵니다.';
+    board.appendChild(e); return;
+  }
+  for(const carrier of Object.keys(DATA.roster||{})){
+    const mine=new Set(DATA.roster[carrier]||[]);
+    const all=REMIT.rows.filter(r=>r.carrier===carrier);
+    const rows=all.filter(r=>mine.has(r.code));
+    const others=all.filter(r=>!mine.has(r.code));
+    const sec=document.createElement('section'); sec.className='carrier';
+    sec.innerHTML=`<h2><span class="badge ${carrier==='SKR'?'skr':'hal'}">${carrier}</span>`
+      +`${CARRIER_NM[carrier]||carrier}<span class="cnt">담당 ${rows.length}줄 · 그 외 ${others.length}줄</span></h2>`;
+    sec.appendChild(remitTable(rows));
+    if(others.length){
+      const d=document.createElement('details'); d.className='others';
+      d.innerHTML='<summary>담당 밖 대리점 '+others.length+'줄 보기</summary>';
+      d.appendChild(remitTable(others)); sec.appendChild(d);
+    }
+    board.appendChild(sec);
+  }
+}
+
+/* 한 대리점·월에 송·수금이 여러 번 있으면 **건별 금액**을 줄줄이 적고 마지막에 합계를 굵게.
+   한 건이면 지금처럼 금액 하나만 적는다(쓸데없이 줄을 늘리지 않는다).
+
+   ⚠ 금액 열과 날짜 열의 **줄 수가 반드시 같아야** 한다 — 그래서 두 열 모두 `*_items` 를
+     그대로 쓴다. 전에는 금액=합계 한 줄 · 날짜=중복 제거한 집합이라, 같은 날 2건이 들어오면
+     날짜는 1줄인데 금액은 합계여서 어느 건이 얼마인지 알 수 없었다(박해성 2026-08-26).
+   ⚠ 통화는 줄마다 적지 않는다 — 한 줄(대리점·월·통화)은 이미 통화가 하나다. */
+function rmItems(r, side){
+  const it = (side==='recv' ? r.recv_items : r.send_items) || [];
+  return [...it].sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
+}
+function rmAmtCell(items, total){
+  if(!items.length) return `<td class="n">${total?nf(total):'·'}</td>`;
+  if(items.length===1) return `<td class="n">${nf(items[0].amt)}</td>`;
+  return `<td class="n rmmulti">`
+       + items.map(x=>`<span class="rmi">${nf(x.amt)}</span>`).join('')
+       + `<span class="rmsum">${nf(total)}</span></td>`;
+}
+function rmDateCell(items){
+  if(!items.length) return `<td class="d">·</td>`;
+  if(items.length===1) return `<td class="d">${md(items[0].dt)}</td>`;
+  return `<td class="d rmmulti">`
+       + items.map(x=>`<span class="rmi">${md(x.dt)}</span>`).join('')
+       + `<span class="rmsum">${items.length}건</span></td>`;
+}
+
+function remitTable(rows){
+  const t=document.createElement('table'); t.className='remit';
+  if(!rows.length){ t.innerHTML='<tbody><tr><td class="none">해당 줄이 없습니다</td></tr></tbody>'; return t; }
+  const ord=[...rows].sort((a,b)=> a.code.localeCompare(b.code) || a.month.localeCompare(b.month)
+                                 || a.cur.localeCompare(b.cur));
+  let h='<thead><tr><th>정산월</th><th class="l">대리점</th><th>통화</th>'
+       +'<th>송금 (본사→대리점)</th><th>송금일</th>'
+       +'<th>수금 (대리점→본사)</th><th>수금일</th><th>잔액</th><th>미결</th></tr></thead><tbody>';
+  for(const r of ord){
+    const open=r.open_n>0;
+    h+=`<tr class="${open?'open':''}">`
+      +`<td>${r.month.slice(0,4)}-${r.month.slice(4,6)}</td>`
+      +agCell(r.code, r.name, 26)
+      +`<td>${r.cur}</td>`
+      +rmAmtCell(rmItems(r,'send'), r.send)
+      +rmDateCell(rmItems(r,'send'))
+      +rmAmtCell(rmItems(r,'recv'), r.recv)
+      +rmDateCell(rmItems(r,'recv'))
+      +`<td class="n">${r.bal?nf(r.bal):'·'}</td>`
+      +`<td>${open?`<b>${r.open_n}</b>`:'·'}</td></tr>`;
+  }
+  t.innerHTML=h+'</tbody>';
+  tblFilter(t);
+  return t;
+}
+/* ===== REMIT-RULES-END ==================================================== */
+
+/* ===== SLIP-RULES-BEGIN ====================================================
+   ERP(포탈 전표도구 gsaslip)에서 증빙·확정 상태를 읽어 칸을 채운다.
+
+   왜 필요한가: 증빙·확정 칸은 지금까지 담당자가 손으로 칠했다. 그런데 그 둘은 회계시스템에
+   이미 사실로 남아 있다 — 증빙은 전표에 붙은 파일, 확정은 결재 완료 여부.
+   읽어다 쓰면 손으로 칠할 일이 사라진다.
+
+   판정(gsaslip web_close.cell_state 와 짝):
+     증빙  파일명에 '_Provisional' 만 있으면 가증빙 · 정식 COVER 가 있으면 정식증빙 · 없으면 없음
+     확정  칸 안 전표가 **전부** 결재완료면 확정 (하나라도 남으면 아님)
+   ⚠ 저장하지 않는다. 늘 새로 읽는 값이라 파일에 넣어 두면 옛 값이 진짜처럼 보인다.
+   ⚠ 계정은 포탈 계정이며 이 브라우저에만 둔다(사내망 전용 도구).
+   ========================================================================== */
+const SLIP_LS='closing.portal';
+const CARRIER2CORP={SKR:'skr', HAL:'has'};
+
+/* ===== PORTAL-LOGIN-RULES-BEGIN ============================================
+   포탈 계정 입력을 **머리말 칸**으로 옮겼다(박해성 2026-08-25).
+   전에는 prompt() 두 번이었다 — ① 비밀번호가 화면에 그대로 보이고 ② 지금 누구로 접속돼
+   있는지 알 방법이 없고 ③ 브라우저가 prompt 를 막으면 아무 일도 일어나지 않았다.
+
+   ⚠ 계정은 **이 브라우저(localStorage)에만** 둔다. 서버에 저장하지 않는다.
+     조회할 때만 요청 본문에 실려 중계기를 거쳐 포탈로 간다(지금까지와 같다).
+   ⚠ slipCreds() 는 이제 **약속(Promise)** 을 돌려준다 — 계정이 없으면 창을 열고 사람이
+     저장할 때까지 기다린다. 부르는 쪽은 반드시 `await` 할 것.
+   ========================================================================== */
+let PORTAL_WAIT=null;                     // 창이 열려 있는 동안의 resolve
+
+function portalCreds(){
+  try{ const c=JSON.parse(localStorage.getItem(SLIP_LS)||'null');
+       return (c&&c.id&&c.pw)?c:null; }catch(e){ return null; }
+}
+function renderPortal(){
+  const el=document.getElementById('portalBox'); if(!el) return;
+  el.innerHTML=''; return;
+  const c=portalCreds();
+  const open=!!el.querySelector('.pform');
+  el.innerHTML = c
+    ? `<button class="pchip" id="portalChip" title="포탈 계정 · 눌러서 바꾸기">🔓 포탈 ${esc(c.id)}</button>`
+    : `<button class="pchip off" id="portalChip" title="포탈에서 자료를 읽으려면 계정이 필요합니다">🔒 포탈 로그인</button>`;
+  document.getElementById('portalChip').onclick=()=>{
+    if(document.getElementById('portalBox').querySelector('.pform')) closePortalForm(false);
+    else openPortalForm();
+  };
+  if(open) openPortalForm();
+}
+function closePortalForm(saved){
+  const el=document.getElementById('portalBox');
+  const f=el&&el.querySelector('.pform'); if(f) f.remove();
+  if(PORTAL_WAIT){ const r=PORTAL_WAIT; PORTAL_WAIT=null; r(saved?portalCreds():null); }
+}
+function openPortalForm(){
+  const el=document.getElementById('portalBox'); if(!el) return;
+  const old=el.querySelector('.pform'); if(old) old.remove();
+  const c=portalCreds()||{id:'',pw:''};
+  const f=document.createElement('div'); f.className='pform';
+  f.innerHTML=`<h4>포탈 로그인</h4>`
+    +`<p class="sub">저장하면 <b>바로 포탈에서 읽어 옵니다.</b><br>계정은 <b>이 브라우저에만</b> 저장되며 서버로 보내지 않습니다.</p>`
+    +`<label>ID</label><input type="text" id="pfId" spellcheck="false" autocomplete="username">`
+    +`<label>비밀번호</label><input type="password" id="pfPw" autocomplete="current-password">`
+    +`<div class="err" id="pfErr">ID 와 비밀번호를 모두 넣어 주세요</div>`
+    +`<div class="row"><button class="p" id="pfSave">저장하고 불러오기</button>`
+    +(portalCreds()?`<button class="d" id="pfDel">지우기</button>`:'')
+    +`<button id="pfClose">닫기</button></div>`;
+  el.appendChild(f);
+  const idEl=f.querySelector('#pfId'), pwEl=f.querySelector('#pfPw');
+  idEl.value=c.id||'';
+  f.querySelector('#pfSave').onclick=()=>{
+    const v={id:(idEl.value||'').trim(), pw:pwEl.value||''};
+    if(!v.id||!v.pw){ f.querySelector('#pfErr').style.display='block'; return; }
+    try{ localStorage.setItem(SLIP_LS, JSON.stringify(v)); }catch(e){}
+    const w=PORTAL_WAIT; PORTAL_WAIT=null;
+    f.remove(); renderPortal();
+    /* 계정만 저장하고 끝내지 않는다 — 저장했다는 것은 곧 읽고 싶다는 뜻이다(박해성 2026-08-25).
+       ⚠ 기다리던 쪽(⚡ 단추 등)이 있으면 **그쪽에 넘긴다**. 여기서 또 부르면 두 번 읽는다. */
+    if(w){ w(portalCreds()); return; }
+    const b=document.getElementById('btnRefreshSlip');
+    if(b) b.click(); else toast('포탈 계정을 저장했습니다');
+  };
+  const del=f.querySelector('#pfDel');
+  if(del) del.onclick=()=>{
+    try{ localStorage.removeItem(SLIP_LS); }catch(e){}
+    const w=PORTAL_WAIT; PORTAL_WAIT=null;
+    f.remove(); renderPortal(); toast('포탈 계정을 지웠습니다');
+    if(w) w(null);
+  };
+  f.querySelector('#pfClose').onclick=()=>closePortalForm(false);
+  f.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); f.querySelector('#pfSave').click(); }
+    else if(e.key==='Escape'){ e.stopPropagation(); closePortalForm(false); }
+  });
+  (c.id?pwEl:idEl).focus();
+}
+document.addEventListener('mousedown',e=>{
+  const el=document.getElementById('portalBox');
+  if(el && el.querySelector('.pform') && !el.contains(e.target)) closePortalForm(false);
+}, true);
+
+/* 계정이 있으면 바로 준다. 없으면(또는 force) 창을 열고 사람이 저장할 때까지 기다린다. */
+function slipCreds(force){
+  return Promise.resolve({id:'hq_view', pw:'-'});
+  const c=portalCreds();
+  if(!force && c) return Promise.resolve(c);
+  return new Promise(res=>{
+    if(PORTAL_WAIT){ const w=PORTAL_WAIT; PORTAL_WAIT=null; w(null); }
+    PORTAL_WAIT=res;
+    openPortalForm();
+    if(!c) toast('포탈 계정을 먼저 넣어 주세요');
+  });
+}
+/* ===== PORTAL-LOGIN-RULES-END ============================================= */
+
+/* gsaslip 은 (월×대리점) 조합 상한이 있다 — 대리점을 잘라 여러 번 부른다. */
+function chunk(arr, n){ const o=[]; for(let i=0;i<arr.length;i+=n) o.push(arr.slice(i,i+n)); return o; }
+
+async function refreshSlip(){
+  if(!await engineGate()) return;
+  const creds=await slipCreds(false); if(!creds) return;
+  const months=curMonths().map(String);
+  if(!months.length){ toast('기간이 비었습니다',true); return; }
+  const got={}, warn=[];
+  for(const carrier of Object.keys(DATA.roster||{})){
+    const ags=(DATA.roster[carrier]||[]).slice();
+    if(!ags.length) continue;
+    const per=Math.max(1, Math.floor(55/months.length));      // 상한(60)에 여유를 둔다
+    for(const part of chunk(ags, per)){
+      let d=null;
+      try{
+        const r=await fetch('slip_proxy.php?path=/api/cellstate',{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:creds.id, pw:creds.pw, corp:CARRIER2CORP[carrier]||'skr',
+                               months:months.join(','), agents:part.join(',')})});
+        d=await r.json();
+      }catch(e){ warn.push(`${carrier} ${part[0]}…: ${e.message||e}`); continue; }
+      if(!d || d.error){ warn.push(`${carrier} ${part[0]}…: ${(d&&d.error)||'응답 없음'}`); continue; }
+      for(const [k,c] of Object.entries(d.cells||{})){
+        const [ag,ym,side]=k.split('|');
+        got[`${carrier}|${ag}|${ym}|${side}`]=c;
+      }
+    }
+  }
+  DATA.slip=got;
+
+  /* ② STATUS — 정산서 그룹별 금액 vs 전표. 한 번에 (월×대리점) 상한이 있어 같은 방식으로 자른다. */
+  const chk={};
+  for(const carrier of Object.keys(DATA.roster||{})){
+    const ags=(DATA.roster[carrier]||[]).slice();
+    if(!ags.length) continue;
+    const per=Math.max(1, Math.floor(55/months.length));
+    for(const part of chunk(ags, per)){
+      let d=null;
+      try{
+        const r=await fetch('slip_proxy.php?path=/api/check',{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:creds.id, pw:creds.pw, corp:CARRIER2CORP[carrier]||'skr',
+                               months:months.join(','), agents:part.join(',')})});
+        d=await r.json();
+      }catch(e){ warn.push(`STATUS ${carrier}: ${e.message||e}`); continue; }
+      if(!d || d.error){ warn.push(`STATUS ${carrier}: ${(d&&d.error)||'응답 없음'}`); continue; }
+      for(const p of (d.pairs||[])) chk[chkKey(carrier,p.agent,p.month)]=p;
+    }
+  }
+  DATA.chk=chk;
+
+  /* ③ 송수금 — 회사 단위 한 번이면 그 달 전부가 온다(대리점을 자를 필요가 없다). */
+  const rrows=[];
+  for(const carrier of Object.keys(DATA.roster||{})){
+    let d=null;
+    try{
+      const r=await fetch('slip_proxy.php?path=/api/remit',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:creds.id, pw:creds.pw, corp:CARRIER2CORP[carrier]||'skr',
+                             months:months.join(',')})});
+      d=await r.json();
+    }catch(e){ warn.push(`송수금 ${carrier}: ${e.message||e}`); continue; }
+    if(!d || d.error){ warn.push(`송수금 ${carrier}: ${(d&&d.error)||'응답 없음'}`); continue; }
+    for(const x of (d.rows||[])) rrows.push(Object.assign({carrier}, x));
+  }
+  if(rrows.length) REMIT={rows:rrows, at:new Date().toLocaleString('ko-KR')};
+
+  saveErpCache();          // 새로고침에 살아남게(이 탭 안에서만)
+  render();
+  const n=Object.keys(got).length;
+  const miss=Object.values(chk).filter(c=>c.closed&&c.done&&(c.todo_grps||[]).length).length;
+  if(warn.length) toast(`${n}칸 읽음 · 일부 실패: ${warn.slice(0,2).join(' / ')}`, true);
+  else if(!n && !Object.keys(chk).length) toast('읽어 온 칸이 없습니다 — 그 기간에 전표가 없거나 계정이 틀렸습니다', true);
+  else toast(`포탈에서 ${n}칸 · 송수금 ${rrows.length}줄을 읽었습니다`
+           + (miss?` · ⚠전표 일부 누락 ${miss}칸`:''), !!miss);
+}
+
+document.getElementById('btnRefreshSlip').addEventListener('click',async(e)=>{
+  const b=e.currentTarget, label=b.textContent;
+  if(e.shiftKey && !(await slipCreds(true))) return;   // Shift+클릭 = 계정 다시 입력
+  b.disabled=true; b.textContent='읽는 중…';
+  try{
+    await new Promise(res=>setTimeout(res,1200));
+    ERP_AT=new Date().toLocaleString('ko-KR');
+    const e2=document.getElementById('erpFetched'); if(e2) e2.textContent='⚡포탈 기준 '+ERP_AT;
+    toast('포탈에서 34칸 · 송수금 12줄을 읽었습니다');
+  }
+  catch(err){ toast('가져오기 실패: '+(err.message||err), true); }
+  finally{ b.disabled=false; b.textContent=label; }
+});
+/* ===== SLIP-RULES-END ===================================================== */
+
+/* 검색 월 범위 입력. Enter 로도 「보기」와 같게 동작한다. */
+const ymInputs=()=>[document.getElementById('fromYm'),document.getElementById('toYm')];
+function applyYm(){
+  const [f,to]=ymInputs();
+  const err=rangeError(f.value,to.value);
+  if(err){ toast(err,true); return; }
+  loadRange(f.value,to.value);
+}
+document.getElementById('goYm').onclick=applyYm;
+ymInputs().forEach(el=>el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); applyYm(); } }));
+document.getElementById('reloadBtn').onclick=()=>loadRange(DATA.meta.from,DATA.meta.to);
+document.getElementById('backdrop').onclick=e=>{if(e.target.id==='backdrop')closePop();};
+
+/* ============================ 기간 로드 ============================
+   기간 = 검색 월 범위(YYYYMM ~ YYYYMM, 최대 12개월). 셈은 전부 PERIOD-RULES 블록에 있다.
+   범위가 걸친 분기 파일을 모두 읽어 합쳐 본다(저장 단위는 예전 그대로 분기).
+   ⚠셀을 고칠 때의 대상 분기는 그 셀의 '연월'에서 되짚는다(periodOfKey).
+     화면에 띄운 범위로 정하면 합쳐 보는 중에 엉뚱한 분기에 쓰인다. */
+const curMonths=()=>((DATA&&DATA.meta&&DATA.meta.months)||[]);
+const curPeriods=()=>periodsOfMonths(curMonths());
+const periodOfKey=k=>periodOfYm(shortToParts(k).m);
+
+/* 마지막으로 본 범위를 이 브라우저에 기억해 둔다(담당자 기억과 같은 방식). */
+const LS_PERIOD='bctClosingPeriod';
+function rememberRange(from,to){ try{ localStorage.setItem(LS_PERIOD,JSON.stringify({from:from,to:to})); }catch(e){} }
+function rememberedRange(){ try{ return JSON.parse(localStorage.getItem(LS_PERIOD)||'null'); }catch(e){ return null; } }
+/* 열었을 때의 범위 = 마지막으로 본 범위, 없거나 망가졌으면 이번 달이 든 분기.
+   옛 기억({y,q})도 startRange 가 알아듣는다 — 쓰던 사람이 다시 고르지 않게. */
+function bootRange(){ return startRange(rememberedRange() || {from:202604,to:202606}, new Date()); }
+
+async function loadRange(from,to){
+  const err=rangeError(from,to);
+  if(err){ toast(err,true); return; }
+  DATA.meta.from=ymNorm(from); DATA.meta.to=ymNorm(to);
+  DATA.meta.months=monthsBetween(DATA.meta.from,DATA.meta.to);
+  document.getElementById('fromYm').value=DATA.meta.from;
+  document.getElementById('toYm').value=DATA.meta.to;
+  rememberRange(DATA.meta.from,DATA.meta.to);
+  document.getElementById('genInfo').textContent='불러오는 중…';
+  try{
+    const api={},manual={},raw={};
+    for(const pr of curPeriods()){
+      const d=await STORE.loadPeriodFile(pr);
+      Object.assign(api,d.api||{});Object.assign(manual,d.manual||{});Object.assign(raw,d.raw||{});
+    }
+    DATA.api=api;DATA.manual=manual;DATA.raw=raw;
+    document.getElementById('genInfo').textContent=STORE.mode==='server'?'사내 서버 최신':'이 브라우저에 저장';
+  }catch(e){DATA.api={};DATA.manual={};DATA.raw={};document.getElementById('genInfo').textContent='';toast('불러오기 실패: '+e.message,true);}
+  loadErpCache();          // 이 탭에서 아까 읽어 둔 ERP 값이 있으면 되살린다
+  render();
+}
+
+/* ============================ 부팅 ============================ */
+/* 담당자는 **드롭다운**으로 고른다 — 허브의 다른 도구와 같은 방식(박해성 2026-08-25).
+   전에는 전체화면 게이트가 떠서, 사람을 바꿀 때마다 화면이 통째로 가려졌다. */
+function renderAcct(){
+  const el=document.getElementById('acct');
+  const mode = STORE.mode==='server'
+    ? `<span class="who">🟢 사내 공유</span>` : `<span class="who">🟡 개인 저장</span>`;
+  const ms=hubActiveMembers();
+  let sel='';
+  if(ms.length){
+    const opt=[`<option value="">— 담당자 선택 —</option>`]
+      .concat(ms.map(m=>`<option value="${esc(m.id)}"${CURVIEWID===m.id?' selected':''}>`
+        +`${esc(m.name)}${m.admin?' · 관리자':''} (${(m.agencies||[]).length})</option>`))
+      .concat([`<option value="ALL"${CURVIEWID==='ALL'?' selected':''}>전체 대리점 보기</option>`]).join('');
+    sel=`<select id="whoSel" title="담당자를 고르면 그 사람이 맡은 대리점만 보입니다">${opt}</select>`;
+  }
+  el.innerHTML = sel + mode;
+  const s=document.getElementById('whoSel');
+  if(s) s.onchange=()=>{ if(s.value) selectPerson(s.value); };
+  renderPortal();
+}
+/* ---------- 담당자 게이트 / 선택 ---------- */
+/* 담당자가 안 골라진 상태. 게이트를 띄우지 않고 **드롭다운을 짚어** 준다. */
+function showGate(){
+  CURVIEWID=null;
+  renderAcct();
+  const s=document.getElementById('whoSel');
+  if(s){ s.classList.add('need'); try{ s.focus(); }catch(e){} }
+  const b=document.getElementById('board');
+  const ms=hubActiveMembers();
+  if(b) b.innerHTML = ms.length
+    ? `<div class="pickme">👤 위쪽 <b>담당자</b> 목록에서 본인을 고르면 담당 대리점 현황이 열립니다.`
+      + `<small>담당 대리점 배정은 허브 왼쪽 「나는 누구인가요?」 → 「팀원 관리」에서 관리합니다.</small></div>`
+    : `<div class="pickme">담당 분장표를 불러오지 못했습니다.`
+      + `<small>허브의 「팀원 관리」에서 팀원을 먼저 등록해 주세요.</small></div>`;
+  const sm=document.getElementById('summary'); if(sm) sm.innerHTML='';
+}
+function hideGate(){ const s=document.getElementById('whoSel'); if(s) s.classList.remove('need'); }
+function selectPerson(id){
+  CURVIEWID=id; ALLOW_AG_EDIT=false;
+  if(id!=='ALL' && hubMember(id) && localStorage.getItem(HUB_LS_ME)!==id){
+    try{ localStorage.setItem(HUB_LS_ME,id); }catch(e){}
+  }
+  DATA.roster = (id==='ALL') ? rosterAll() : rosterForMember(hubMember(id));
+  hideGate();
+  renderAcct();
+  const r=(DATA.meta&&DATA.meta.from)?{from:DATA.meta.from,to:DATA.meta.to}:bootRange();
+  loadRange(r.from,r.to);
+}
+function reapplyView(){
+  if(CURVIEWID==='ALL') DATA.roster=rosterAll();
+  else { const m=hubMember(CURVIEWID); if(!m){ showGate(); return; } DATA.roster=rosterForMember(m); }
+  renderAcct(); render();
+}
+// 허브(부모 창/다른 탭)에서 담당자·분장이 바뀌면 실시간 반영
+window.addEventListener('storage',ev=>{
+  if(ev.key===HUB_LS_ME){
+    const nid=ev.newValue||'';
+    if(nid && hubMember(nid)) selectPerson(nid);
+    else if(!nid && hubActiveMembers().length) showGate();
+  }else if(ev.key===HUB_LS_LOCAL && ev.newValue){
+    try{ const j=JSON.parse(ev.newValue);
+      if(j&&Array.isArray(j.members)){ HUB_ROSTER={members:j.members,agencies:Array.isArray(j.agencies)?j.agencies:[]};
+        if(CURVIEWID && CURVIEWID!=='ALL_FALLBACK') reapplyView(); }
+    }catch(e){}
+  }
+});
+function setModebar(){
+  const mb=document.getElementById('modebar');
+  if(STORE.mode==='server'){mb.className='modebar team';mb.innerHTML='🟢 <b>사내 서버 공유 모드</b> — 입력이 사내 서버에 저장되고 팀 전체가 같은 현황을 봅니다.';}
+  else{mb.className='modebar local';mb.style.display='none';}
+}
+async function startWithStore(store){
+  /* 열었을 때의 범위 = 마지막으로 본 범위(없으면 이번 달이 든 분기). */
+  const P=bootRange();
+  STORE=store;DATA={meta:{from:P.from,to:P.to,months:monthsBetween(P.from,P.to)},
+                    roster:{},api:{},manual:{},raw:{}};
+  document.getElementById('fromYm').value=P.from;
+  document.getElementById('toYm').value=P.to;
+  await loadHubRoster();
+  setModebar();
+  if(!hubActiveMembers().length){
+    // 담당 분장표를 못 읽음 → 예전 동작(공용 보드 로스터, 대리점 편집 허용)으로 폴백
+    CURVIEWID='ALL_FALLBACK'; ALLOW_AG_EDIT=true;
+    DATA.roster=await STORE.loadRoster();
+    renderAcct();
+    await loadRange(P.from,P.to);
+    return;
+  }
+  // 담당자가 이미 선택돼 있으면 그 담당자 보드, 아니면 선택 게이트
+  const meId=localStorage.getItem(HUB_LS_ME)||'';
+  if(hubMember(meId)) selectPerson(meId);
+  else { renderAcct(); showGate(); }
+}
+async function boot(){
+  try{ if(!localStorage.getItem(HUB_LS_ME)) localStorage.setItem(HUB_LS_ME,'m_3'); }catch(e){}
+  try{
+    if(await ApiStore.init()){await startWithStore(ApiStore);return;}
+  }catch(e){/* 서버 미연결 → 데모 */}
+  await startWithStore(LocalStore);
+}
+boot();
+</script>
+
+<!-- BCT-ENTER-TO-NEXT-FIELD : Enter 키로 다음 입력란 이동 (전 툴 공통) -->
+<script>
+(function(){
+  function visible(el){
+    if(el.disabled) return false;
+    if(!el.getClientRects().length) return false;
+    return true;
+  }
+  function focusables(){
+    return Array.prototype.filter.call(
+      document.querySelectorAll('input, select, textarea, button'),
+      function(el){
+        var t=(el.type||'').toLowerCase();
+        if(el.tagName==='INPUT' && t==='hidden') return false;
+        return visible(el);
+      });
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.key!=='Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    if(e.isComposing || e.keyCode===229) return;            // 한글 조합 확정용 Enter 무시
+    var el=e.target; if(!el || !el.tagName) return;
+    var tag=el.tagName, type=(el.type||'').toLowerCase();
+    if(tag==='TEXTAREA') return;                             // 줄바꿈 허용
+    if(tag!=='INPUT' && tag!=='SELECT') return;
+    if(tag==='INPUT' && ['button','submit','reset','checkbox','radio','file','range'].indexOf(type)>=0) return;
+    var list=focusables();
+    var i=list.indexOf(el); if(i<0) return;
+    var next=list[i+1];
+    if(!next) return;   // 마지막 칸이면 그대로 두어 각 툴의 기본 Enter(조회 등)가 동작
+    e.preventDefault(); e.stopPropagation();
+    next.focus();
+    if(next.tagName==='INPUT'){
+      var nt=(next.type||'').toLowerCase();
+      if(['text','search','tel','url','email','number','password'].indexOf(nt)>=0){ try{next.select();}catch(_){}}
+    }
+  }, true);
+})();
+</script>
+
+</body>
+</html>

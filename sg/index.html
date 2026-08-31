@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>싱가폴 주간 자금집행 검토</title>
+<style>
+  :root{ --navy:#0B2C5C; --navy2:#12437f; --red:#D7263D; --blue:#1E6FD9; --ink:#1a2432; --sub:#5b6a7f;
+         --line:#e3e8ef; --bg:#f4f6fa; --card:#fff; --ok:#1F9D55; --ok-bg:#e6f6ec; --warn:#b45309; --warn-bg:#fff3df; }
+  *{box-sizing:border-box} body{margin:0;font:13.5px/1.55 "Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:linear-gradient(100deg,var(--navy),var(--navy2));color:#fff;padding:13px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header .em{background:var(--red);border-radius:6px;padding:4px 8px;font-weight:800;font-size:12px}
+  header h1{font-size:16px;margin:0}
+  header .sub{opacity:.75;font-size:12.5px}
+  header select{margin-left:auto;padding:6px 10px;border-radius:8px;border:0;font-family:inherit;font-size:13px}
+  .wrap{max-width:1280px;margin:0 auto;padding:14px 18px 50px}
+  .banner{background:var(--ok-bg);border:1px solid #bfe6cd;color:#14532d;border-radius:9px;padding:9px 14px;font-size:13px;margin-bottom:12px}
+  .tabs{display:flex;gap:2px;margin-bottom:0}
+  .tab{padding:9px 16px;border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:#e9edf4;cursor:pointer;font-size:13px;color:var(--sub)}
+  .tab.on{background:var(--navy);color:#fff;font-weight:700}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:15px}
+  .chips{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;font-size:12.5px}
+  .chip b{font-size:14px}
+  .btn{border:0;border-radius:8px;padding:9px 15px;font-weight:700;font-size:13px;cursor:pointer;color:#fff;font-family:inherit}
+  .btn.save{background:var(--red)} .btn.xl{background:var(--ok)}
+  h3.grp{font-size:13.5px;color:var(--navy);border-left:4px solid var(--navy);padding-left:8px;margin:14px 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{background:#f0f4fa;color:var(--navy);text-align:left;padding:7px 9px;border:1px solid #e0e6ef;font-size:12px}
+  td{padding:6px 9px;border:1px solid #eaeef5;vertical-align:middle}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.warnrow td{background:#fffaf0}
+  td input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-family:inherit;font-size:12.5px}
+  .b{display:inline-block;border-radius:6px;padding:1px 8px;font-size:11.5px;font-weight:700}
+  .b.ok{background:var(--ok-bg);color:#15803d} .b.miss{background:#fdecec;color:#b42318}
+  .b.sum{background:#e4eefc;color:var(--blue)} .b.chk{background:var(--warn-bg);color:var(--warn)}
+  .b.new{background:#fff3d6;color:#8a5a00} .b.typo{background:#fdecec;color:#b42318}
+  .sub2{color:var(--sub);font-size:11.5px}
+  #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--navy);color:#fff;
+         border-radius:9px;padding:10px 18px;font-size:13px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<header>
+  <span class="em">SG</span><h1>싱가폴 주간 자금집행 검토</h1>
+  <span class="sub">현지 계획 검토·비용설명 (소장 보조) · 저장하면 라이브러리가 학습합니다</span>
+  <select id="week"><option>2026.09-1</option><option>2026.08-4</option><option>2026.08-3</option></select>
+</header>
+<div class="wrap">
+  <div class="banner">✅ 이번 주 자료 정상 — <b id="wk">2026.09-1</b> (금요일 10:00 자동 수집 · 검토 대기)</div>
+  <div class="tabs">
+    <div class="tab on" onclick="tab(0)">📄 검토 큐</div>
+    <div class="tab" onclick="tab(1)">📈 과거 내역 상세</div>
+    <div class="tab" onclick="tab(2)">📚 과거 표기(사전)</div>
+  </div>
+  <div class="panel" id="p0">
+    <div class="chips">
+      <span class="chip">총 <b>12</b> 건</span>
+      <span class="chip">검토필요 <b>5</b></span>
+      <span class="chip">청구서 확인 <b>2</b></span>
+      <button class="btn save" onclick="save()">💾 저장 & 학습</button>
+      <button class="btn xl" onclick="dl()">⬇ 엑셀 다운로드</button>
+    </div>
+    <h3 class="grp">061 · 장금 싱가폴</h3>
+    <table id="tbl">
+      <tr><th style="width:21%">거래처</th><th style="width:8%">SGD</th><th style="width:7%">USD</th><th style="width:8%">송금일</th>
+          <th style="width:17%">상세(영문)</th><th style="width:17%">상세(한글) — 편집</th><th style="width:7%">상태</th><th>청구서대조</th></tr>
+      <tr><td>HARBOURFRONT TERMINAL PTE</td><td class="num">39,850.00</td><td class="num"></td><td>04-Sep-26</td>
+          <td>Stevedoring charges</td><td><input value="하역비 및 기타화물비"></td><td></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 금액 39,850.00</span></td></tr>
+      <tr class="warnrow"><td>MPA</td><td class="num">50.00</td><td class="num"></td><td>02-Sep-26</td>
+          <td>Ewallet top up charges</td><td><input value=""></td><td><span class="b chk">확인</span></td>
+          <td><span class="b miss">청구서 못찾음</span> <span class="sub2">매칭 PDF 없음</span></td></tr>
+      <tr><td>MPA</td><td class="num">1,340.00</td><td class="num"></td><td>05-Sep-26</td>
+          <td>Port dues charges</td><td><input value="입항료"></td><td></td>
+          <td><span class="b miss">청구서 못찾음</span> <span class="sub2">매칭 PDF 없음</span></td></tr>
+      <tr><td>IRAS</td><td class="num">780.00</td><td class="num"></td><td>25-Aug-26</td>
+          <td>Withholding tax - Jun'26</td><td><input value="원천징수세"></td><td></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 총액 780.00</span></td></tr>
+      <tr><td>OFFICE SOLUTIONS PTE LTD</td><td class="num">8.90</td><td class="num"></td><td>03-Sep-26</td>
+          <td>Copier meter charges</td><td><input value="복사기 잉크"></td><td></td>
+          <td><span class="b sum">합계일치</span> <span class="sub2">8.20 + 0.70 = 8.90</span></td></tr>
+      <tr><td>MARINA OFFICE PTE LTD</td><td class="num">17,120.00</td><td class="num"></td><td>03-Sep-26</td>
+          <td>Office rental</td><td><input value="사무실 임차료 및 관리비"></td><td></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 총액 17,120.00</span></td></tr>
+      <tr class="warnrow"><td>CITY LIMOUSINE GROUP</td><td class="num">1,440.00</td><td class="num"></td><td>02-Sep-26</td>
+          <td>Car rental (20-26 Aug'26)</td><td><input value="법인차 임차료"></td><td><span class="b new">새 거래처</span></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 총액 1,440.00</span></td></tr>
+      <tr class="warnrow"><td>STAFF REIMBURSEMENT A</td><td class="num">6,360.00</td><td class="num"></td><td>02-Sep-26</td>
+          <td>Reimbursement of expenses</td><td><input value="영업활동비"></td><td><span class="b typo">오표기</span></td>
+          <td><span class="b ok">일치</span> <span class="sub2">묶음 08 청구서 총액 6,360.00</span></td></tr>
+      <tr class="warnrow"><td>STAFF REIMBURSEMENT B</td><td class="num">1,330.00</td><td class="num"></td><td>02-Sep-26</td>
+          <td>Reimbursement of expenses</td><td><input value="영업활동비"></td><td><span class="b typo">오표기</span></td>
+          <td><span class="b ok">일치</span> <span class="sub2">묶음 08 청구서 총액 1,330.00</span></td></tr>
+    </table>
+    <h3 class="grp">S18 · 흥아 싱가폴</h3>
+    <table>
+      <tr><th style="width:21%">거래처</th><th style="width:8%">SGD</th><th style="width:7%">USD</th><th style="width:8%">송금일</th>
+          <th style="width:17%">상세(영문)</th><th style="width:17%">상세(한글) — 편집</th><th style="width:7%">상태</th><th>청구서대조</th></tr>
+      <tr><td>HARBOURFRONT TERMINAL PTE</td><td class="num">21,480.00</td><td class="num"></td><td>04-Sep-26</td>
+          <td>Stevedoring charges</td><td><input value="하역비 및 기타화물비"></td><td></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 금액 21,480.00</span></td></tr>
+      <tr class="warnrow"><td>SG COURIER EXPRESS</td><td class="num">96.00</td><td class="num"></td><td>03-Sep-26</td>
+          <td>Courier charges</td><td><input value=""></td><td><span class="b chk">확인</span></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 총액 96.00</span></td></tr>
+      <tr><td>TELECOM SG PTE LTD</td><td class="num">412.00</td><td class="num"></td><td>05-Sep-26</td>
+          <td>Office telephone &amp; internet</td><td><input value="사무실 전화 및 인터넷 통신비"></td><td></td>
+          <td><span class="b ok">일치</span> <span class="sub2">청구서 총액 412.00</span></td></tr>
+    </table>
+  </div>
+  <div class="panel" id="p1" style="display:none">
+    <p class="sub2" style="font-size:12.5px">거래처를 고르면 과거 2년(103주)의 주차별 송금 내역과 금액 추이를 보여줍니다.</p>
+    <table>
+      <tr><th>주차</th><th>거래처</th><th style="text-align:right">SGD</th><th>상세(한글)</th></tr>
+      <tr><td>2026.08-4</td><td>HARBOURFRONT TERMINAL PTE</td><td class="num">37,910.00</td><td>하역비 및 기타화물비</td></tr>
+      <tr><td>2026.08-3</td><td>HARBOURFRONT TERMINAL PTE</td><td class="num">41,220.00</td><td>하역비 및 기타화물비</td></tr>
+      <tr><td>2026.08-2</td><td>HARBOURFRONT TERMINAL PTE</td><td class="num">36,050.00</td><td>하역비 및 기타화물비</td></tr>
+    </table>
+  </div>
+  <div class="panel" id="p2" style="display:none">
+    <p class="sub2" style="font-size:12.5px">저장할 때마다 학습되는 표기 사전 — 거래처별 정상 비용항목과 한글 표기.</p>
+    <table>
+      <tr><th>대표 거래처</th><th>별칭(원본 표기)</th><th>정상 비용항목</th><th>한글 표기</th></tr>
+      <tr><td>HARBOURFRONT TERMINAL PTE</td><td>HABOURFRONT TML · HF TERMINAL</td><td>Stevedoring charges</td><td>하역비 및 기타화물비</td></tr>
+      <tr><td>MPA</td><td>M.P.A. · MARITIME PORT AUTH</td><td>Port dues charges</td><td>입항료</td></tr>
+      <tr><td>MARINA OFFICE PTE LTD</td><td>MARINA OFC</td><td>Office rental</td><td>사무실 임차료 및 관리비</td></tr>
+    </table>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+document.getElementById('week').onchange=function(){ document.getElementById('wk').textContent=this.value; };
+function tab(i){
+  document.querySelectorAll('.tab').forEach((t,k)=>t.classList.toggle('on',k===i));
+  [0,1,2].forEach(k=>document.getElementById('p'+k).style.display=k===i?'':'none');
+}
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',2600); }
+function save(){ toast('저장됨 — 고친 표기 2건을 라이브러리가 학습했습니다'); }
+function dl(){
+  const rows=[['거래처','SGD','송금일','상세(영문)','상세(한글)','상태']];
+  document.querySelectorAll('#tbl tr').forEach((tr,i)=>{
+    if(!i) return; const c=tr.cells;
+    rows.push([c[0].textContent,c[1].textContent,c[3].textContent,c[4].textContent,c[5].querySelector('input').value,c[6].textContent.trim()]);
+  });
+  const csv='﻿'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='싱가폴_자금집행_검토_'+document.getElementById('wk').textContent+'.csv';
+  document.body.appendChild(a); a.click(); a.remove(); toast('검토 결과를 내려받았습니다');
+}
+</script>
+</body>
+</html>

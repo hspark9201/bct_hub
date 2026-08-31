@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BCT 심사팀 업무 허브</title>
+<style>
+  :root{
+    --navy:#0B2C5C; --navy2:#12437f; --navy3:#1b4d8f;
+    --red:#D7263D; --gold:#ffd24a;
+    --ink:#1a2432; --sub:#5b6a7f; --line:#e3e8ef;
+    --bg:#eef2f7; --card:#ffffff;
+    --live:#1F9D55; --live-bg:#e2f5ea;
+    --ai:#1E6FD9; --ai-bg:#e4eefc;
+    --soon:#8a7300; --soon-bg:#fff6dc;
+    --sidebar-w:248px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕",system-ui,-apple-system,sans-serif;
+       color:var(--ink);background:var(--bg);font-size:14px;display:flex;height:100vh;overflow:hidden}
+
+  /* ---------- Sidebar ---------- */
+  aside{width:var(--sidebar-w);flex:0 0 var(--sidebar-w);background:linear-gradient(170deg,var(--navy),var(--navy2));
+        color:#fff;display:flex;flex-direction:column;height:100%}
+  .brand{padding:20px 20px 16px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.1)}
+  .brand .mark{display:flex;align-items:center;gap:10px}
+  .brand .emblem{width:34px;height:34px;border-radius:8px;background:var(--red);display:flex;
+        align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.5px;flex:0 0 34px}
+  .brand .tt b{font-size:15px;font-weight:800;letter-spacing:.3px}
+  .brand .tt span{display:block;font-size:11px;opacity:.72;margin-top:1px}
+  .brand .co{font-size:10.5px;opacity:.6;margin-top:11px;letter-spacing:.4px}
+
+  nav{padding:12px 10px;flex:1;overflow-y:auto}
+  .nav-lbl{font-size:10.5px;letter-spacing:1px;opacity:.5;padding:6px 12px 4px;text-transform:uppercase}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:9px;cursor:pointer;
+        color:#dbe6f5;margin-bottom:2px;transition:background .12s,color .12s;line-height:1.25}
+  .nav-item:hover{background:rgba(255,255,255,.09);color:#fff}
+  .nav-item.active{background:#fff;color:var(--navy);font-weight:700}
+  .nav-item .ic{font-size:17px;width:20px;text-align:center;flex:0 0 20px}
+  .nav-item .nm{flex:1;font-size:13.5px}
+  .nav-item .dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+  .dot.live{background:#37d07f}.dot.ai{background:#5aa0ff}.dot.soon{background:var(--gold)}.dot.calc{background:#a78bfa}
+  .nav-item.active .dot.live{background:var(--live)}
+  .nav-item.active .dot.ai{background:var(--ai)}
+  .nav-item.active .dot.soon{background:var(--soon)}
+  .nav-item.active .dot.calc{background:#7c3aed}
+
+  .side-foot{padding:12px 16px;font-size:11px;opacity:.7;border-top:1px solid rgba(255,255,255,.1);line-height:1.5}
+  .side-foot .lan{display:inline-flex;align-items:center;gap:6px}
+  .side-foot .lan b{color:#37d07f}
+
+  /* ---------- Main ---------- */
+  main{flex:1;position:relative;height:100%;overflow:hidden;background:var(--bg)}
+  .topbar{height:52px;background:var(--card);border-bottom:1px solid var(--line);display:flex;
+        align-items:center;padding:0 22px;gap:14px}
+  .topbar .crumb{font-weight:700;font-size:15px;color:var(--ink)}
+  .topbar .crumb small{font-weight:500;color:var(--sub);font-size:12.5px;margin-left:8px}
+  .topbar .sp{flex:1}
+  .topbar .newtab{font-size:12px;color:var(--ai);text-decoration:none;padding:6px 11px;border:1px solid var(--line);
+        border-radius:7px;background:#fff;cursor:pointer}
+  .topbar .newtab:hover{border-color:var(--ai);background:var(--ai-bg)}
+
+  .stage{position:absolute;top:52px;left:0;right:0;bottom:0}
+  .frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none}
+  .frame.show{display:block}
+
+  /* ---------- Home ---------- */
+  #home{position:absolute;inset:0;overflow-y:auto;padding:34px 40px 44px;display:none}
+  #home.show{display:block}
+  .hero{max-width:1000px;margin:0 auto 30px}
+  .hero h1{font-size:26px;margin:0 0 8px;letter-spacing:-.3px}
+  .hero h1 b{color:var(--red)}
+  .hero p{color:var(--sub);font-size:14px;margin:0;line-height:1.6;max-width:640px}
+  .cards{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;cursor:pointer;
+        transition:transform .12s,box-shadow .12s,border-color .12s;display:flex;flex-direction:column;min-height:150px}
+  .card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(11,44,92,.13);border-color:#c9d6e8}
+  .card .ic{font-size:26px;margin-bottom:12px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:0;color:var(--sub);font-size:12.8px;line-height:1.55;flex:1}
+  .badge{align-self:flex-start;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;margin-top:14px}
+  .badge.live{color:var(--live);background:var(--live-bg)}
+  .badge.ai{color:var(--ai);background:var(--ai-bg)}
+  .badge.soon{color:var(--soon);background:var(--soon-bg)}
+  .badge.calc{color:#6d28d9;background:#f1ecfe}
+  .home-foot{max-width:1000px;margin:30px auto 0;color:var(--sub);font-size:12px;
+        border-top:1px dashed var(--line);padding-top:16px;line-height:1.6}
+
+  /* ---------- 담당 분장 (roster) ---------- */
+  .roster-box{padding:12px 12px 11px;border-bottom:1px solid rgba(255,255,255,.1);
+        display:flex;flex-direction:column;gap:7px}
+  .rb-lbl{font-size:11px;letter-spacing:.4px;opacity:.72;display:flex;align-items:center;gap:6px}
+  .roster-box select{width:100%;padding:8px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.18);
+        background:rgba(255,255,255,.07);color:#fff;font-size:13px}
+  .roster-box select option{color:#1a2432}
+  .rb-btn{width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);
+        background:rgba(255,255,255,.04);color:#dbe6f5;font-size:12.5px;cursor:pointer;
+        display:flex;align-items:center;gap:7px}
+  .rb-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+  .rb-btn:disabled{opacity:.4;cursor:not-allowed}
+  .rb-btn.edit-on{background:var(--gold);color:#3a2d00;border-color:var(--gold);font-weight:700}
+  .my-ag{font-size:11.5px;color:#cfe0f5;line-height:1.55;background:rgba(255,255,255,.05);
+        border-radius:8px;padding:8px 9px}
+  .my-ag b{color:#ffd24a;font-weight:700}
+  .my-ag.empty{opacity:.6}
+  .my-ag .edit-mine{margin-top:7px;display:inline-block;font-size:11px;color:#9fd0ff;
+        cursor:pointer;text-decoration:underline}
+
+  /* ---------- Modal (팀원 관리) ---------- */
+  .modal-ov{position:fixed;inset:0;background:rgba(6,18,38,.55);display:none;
+        align-items:flex-start;justify-content:center;z-index:1000;padding:6vh 16px}
+  .modal-ov.show{display:flex}
+  .modal{background:#fff;color:var(--ink);width:580px;max-width:100%;border-radius:16px;
+        box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;max-height:86vh;display:flex;flex-direction:column}
+  .modal-h{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+  .modal-h h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+  .modal-h p{margin:7px 0 0;color:var(--sub);font-size:12.5px;line-height:1.5}
+  .modal-b{padding:12px 22px;overflow-y:auto}
+  .modal-f{padding:13px 22px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  .modal-f .sp{flex:1}
+  .btn{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;
+        font-size:13px;color:var(--ink)}
+  .btn:hover{border-color:#c9d6e8;background:#f4f7fb}
+  .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .btn.primary:hover{background:var(--navy2)}
+  .btn.danger{color:var(--red);border-color:#f0c4cb;padding:6px 10px;font-size:12px}
+  .btn.danger:hover{background:#fdecef}
+  .mrow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .mrow .nm{font-weight:700;font-size:14px;flex:1;min-width:70px}
+  .mrow label{font-size:12px;color:var(--sub);display:inline-flex;align-items:center;gap:4px;
+        cursor:pointer;white-space:nowrap}
+  .mrow .agbtn{font-size:12px;padding:5px 9px;border-radius:7px;border:1px solid var(--line);
+        background:#eef4ff;color:var(--navy);cursor:pointer;white-space:nowrap}
+  .mrow .agbtn:hover{background:#dde9fb}
+  .addrow{display:flex;gap:8px;margin-top:14px}
+  .addrow input{flex:1;padding:9px 11px;border-radius:8px;border:1px solid var(--line);font-size:13px}
+  .ag-search{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line);font-size:13px;margin-bottom:10px}
+  .ag-list{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:38vh;overflow-y:auto}
+  .ag-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);
+        cursor:pointer;font-size:13px}
+  .ag-item:last-child{border-bottom:0}
+  .ag-item:hover{background:#f4f7fb}
+  .ag-item input{width:16px;height:16px}
+  .ag-item .code{font-weight:700;width:44px;color:var(--navy)}
+  .ag-item .an{flex:1}
+  .ag-item .meta{font-size:11.5px;color:var(--sub)}
+  .cbadge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:20px}
+  .cbadge.snko{background:#e4eefc;color:#1E6FD9}.cbadge.halk{background:#eafaf0;color:#1F9D55}
+  .ag-add{display:grid;grid-template-columns:64px 1fr 84px 1fr auto;gap:6px;margin-top:12px}
+  .ag-add input,.ag-add select{padding:8px;border-radius:7px;border:1px solid var(--line);font-size:12.5px}
+  .back-link{font-size:13px;color:var(--ai);cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px}
+  .hint{font-size:11.5px;color:var(--sub);margin-top:9px;line-height:1.5}
+  .hint.warn{color:var(--red)}
+</style>
+</head>
+<body>
+  <aside>
+    <div class="brand" onclick="goHome()">
+      <div class="mark">
+        <div class="emblem">BCT</div>
+        <div class="tt"><b>심사팀 업무 허브</b><span>Business Control Team</span></div>
+      </div>
+      <div class="co">SINOKOR · 해외대리점 정산</div>
+    </div>
+    <nav id="nav">
+      <div class="roster-box">
+        <div class="rb-lbl">👤 나는 누구인가요?</div>
+        <select id="meSel"></select>
+        <button class="rb-btn" id="editToggle">🔒 읽기전용 (클릭 시 편집)</button>
+        <button class="rb-btn" id="teamBtn">👥 팀원 관리</button>
+      </div>
+      <div class="nav-lbl">메뉴</div>
+      <div class="nav-item" data-home="1" onclick="goHome()">
+        <span class="ic">🏠</span><span class="nm">홈</span>
+      </div>
+      <div class="nav-lbl" style="margin-top:8px">업무 도구</div>
+      <!-- tool nav injected here -->
+    </nav>
+    <div class="side-foot">
+      <div class="lan">🟢 <b>사내망 전용</b></div>
+      <div style="margin-top:5px;opacity:.85">데이터는 사내 서버에만 보관됩니다.</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="crumb" id="crumb">홈 <small id="crumbSub">심사팀 업무 도구 모음</small></div>
+      <div class="sp"></div>
+      <a class="newtab" id="newtab" style="display:none" target="_blank">↗ 새 탭에서 열기</a>
+    </div>
+    <div class="stage" id="stage">
+      <section id="home">
+        <div class="hero">
+          <h1>심사팀 업무 <b>허브</b></h1>
+          <p>해외대리점 정산에 매일 쓰는 도구를 한 곳에서 엽니다. 왼쪽 메뉴나 아래 카드에서 도구를 고르면 이 화면에서 바로 열리고, 오가는 동안 작업 상태는 그대로 유지됩니다.</p>
+        </div>
+        <div class="cards" id="cards"><!-- cards injected --></div>
+        <div class="home-foot" id="homeFoot"></div>
+      </section>
+      <!-- iframes injected into stage -->
+    </div>
+  </main>
+
+  <!-- ============ 팀원 관리 / 담당 대리점 모달 ============ -->
+  <div class="modal-ov" id="teamModal">
+    <div class="modal">
+      <!-- 화면 A: 팀원 목록 -->
+      <div id="scrMembers">
+        <div class="modal-h">
+          <h2>👥 팀원 관리</h2>
+          <p>팀원을 추가하고 각자 담당 대리점을 지정합니다. 좌측 상단 "나는 누구인가요?"에서 본인을 고르세요.
+             관리자는 전체를 편집할 수 있습니다.</p>
+        </div>
+        <div class="modal-b">
+          <div id="memberList"></div>
+          <div class="addrow">
+            <input id="newName" placeholder="부서원 이름 (예: 김철수)">
+            <button class="btn primary" id="addMember">추가</button>
+          </div>
+          <div class="hint" id="memberHint"></div>
+        </div>
+        <div class="modal-f"><span class="sp"></span><button class="btn" id="closeTeam">닫기</button></div>
+      </div>
+      <!-- 화면 B: 담당 대리점 선택 -->
+      <div id="scrAgencies" style="display:none">
+        <div class="modal-h">
+          <span class="back-link" id="backToMembers">← 뒤로</span>
+          <h2>📍 담당 대리점 · <span id="agFor"></span></h2>
+          <p>담당할 대리점을 체크하세요. 목록에 없으면 아래에서 추가할 수 있습니다.</p>
+        </div>
+        <div class="modal-b">
+          <input class="ag-search" id="agSearch" placeholder="대리점 코드·이름 검색…">
+          <div class="ag-list" id="agList"></div>
+          <div class="ag-add">
+            <input id="agCode" placeholder="코드">
+            <input id="agName" placeholder="대리점명">
+            <select id="agComp"><option>SNKO</option><option>HALK</option></select>
+            <input id="agRegion" placeholder="지역/국가">
+            <button class="btn" id="agAdd">+ 추가</button>
+          </div>
+          <div class="hint">"저장"으로 확정하거나 "뒤로"로 취소합니다.</div>
+        </div>
+        <div class="modal-f">
+          <span class="sp"></span>
+          <button class="btn" id="agCancel">뒤로</button>
+          <button class="btn primary" id="agSave">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =====================================================================
+   BCT 허브 — 정적 런처
+   - 도구는 같은 사내 서버의 하위 폴더(src). base64 인라인 없음 → 원본 수정 시 자동 최신.
+   - iframe keep-alive: 한 번 연 도구는 파괴하지 않고 display 토글 → 작업 상태 보존.
+   - 도구를 추가/변경하려면 아래 TOOLS 배열만 편집.
+   ===================================================================== */
+const TOOLS = [
+  { id:'closing', icon:'📋', name:'결산마감 현황판',   badge:'live',
+    desc:'대리점×월 전표 처리 상태(가전표·증빙도착·상계·완료)를 한눈에. 팀이 함께 입력·공유.',
+    src:'closing/' },
+  { id:'wiki',    icon:'📚', name:'BCT 업무 위키',    badge:'ai',
+    desc:'심사팀 절차서·용어·비용코드 사전. AI 질의응답으로 필요한 규정을 바로 찾기.',
+    src:'wiki/' },
+  { id:'remit-status', icon:'🏦', name:'대리점 송금현황', badge:'live',
+    desc:'장금·흥아 해외대리점의 본사 송금현황(AR)을 월별로 함께 취합 → 지난달 이월·내 담당 자동추가. 자금팀 통보 이메일을 참조 서식 그대로 생성.',
+    src:'remit-status/' },
+  { id:'expense', icon:'📊', name:'비통상비용 전월비교', badge:'live',
+    desc:'포트별 비통상비용을 전월 대비 비교·이상치 탐지(DEM·운영비·장비비). SVMS 바로 조회 또는 엑셀 업로드.',
+    src:'expense/' },
+  { id:'gac',     icon:'🧾', name:'일반관리비 전월비교', badge:'live',
+    desc:'대리점별 일반관리비(22항목)를 전월 대비 비교·이상치 탐지. SVMS 바로 조회 또는 엑셀 업로드.',
+    src:'gac/' },
+  { id:'report',  icon:'✉️', name:'월간 증감 보고', badge:'live',
+    desc:'DEM·일반관리비 이상치와 담당자 소명(비고)을 취합해 보고 이메일·첨부 엑셀 초안을 생성.',
+    src:'report/' },
+  { id:'remittance', icon:'💸', name:'송금청구 자동화', badge:'live',
+    desc:'대리점(C08·029·일본·05B) 정산월 입력 → 인보이스 PDF·Outlook 초안까지 자동 생성. 내 PC에서 실행(발송은 직접).',
+    src:'remittance/' },
+  { id:'cost',    icon:'💹', name:'대리점 비용 분석', badge:'live',
+    desc:'대리점별 비용을 비용코드 13개 분류 × 월로 피벗. 튀는 달 자동 강조. SVMS AP 자료 바로 조회.',
+    src:'cost/' },
+  { id:'sg-review', icon:'🇸🇬', name:'싱가폴 자금집행 검토', badge:'live',
+    desc:'장금(061)·흥아(S18) 주간 자금집행계획 검토(소장 보조) — 상세(한글) 자동채움·청구서 금액 대조. 검토 후 저장하면 라이브러리가 학습.',
+    src:'sg/' },
+];
+const BADGE_TXT = { live:'실시간 공유', ai:'AI 탑재', soon:'개편 예정', calc:'계산 도구' };
+
+const nav = document.getElementById('nav');
+const cards = document.getElementById('cards');
+const stage = document.getElementById('stage');
+const home = document.getElementById('home');
+const crumb = document.getElementById('crumb');
+const crumbSub = document.getElementById('crumbSub');
+const newtab = document.getElementById('newtab');
+const frames = {};   // id -> iframe (lazy)
+
+// build nav + cards
+TOOLS.forEach(t => {
+  const ni = document.createElement('div');
+  ni.className = 'nav-item'; ni.dataset.id = t.id;
+  ni.innerHTML = `<span class="ic">${t.icon}</span><span class="nm">${t.name}</span><span class="dot ${t.badge}"></span>`;
+  ni.onclick = () => openTool(t.id);
+  nav.appendChild(ni);
+
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = `<div class="ic">${t.icon}</div><h3>${t.name}</h3><p>${t.desc}</p>
+                 <span class="badge ${t.badge}">${BADGE_TXT[t.badge]}</span>`;
+  c.onclick = () => openTool(t.id);
+  cards.appendChild(c);
+});
+document.getElementById('homeFoot').innerHTML =
+  '이 허브는 사내망(LAN)에서만 열리는 정적 현관입니다. 각 도구는 같은 서버의 폴더로 연결되며, ' +
+  '허브 자체에는 정산 데이터가 들어있지 않습니다.';
+
+function setActive(id){
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    n.classList.toggle('active', id==='home' ? !!n.dataset.home : n.dataset.id===id);
+  });
+}
+function goHome(){
+  Object.values(frames).forEach(f=>f.classList.remove('show'));
+  home.classList.add('show');
+  setActive('home');
+  crumb.childNodes[0].nodeValue = '홈 ';
+  crumbSub.textContent = '심사팀 업무 도구 모음';
+  newtab.style.display = 'none';
+  location.hash = '';
+}
+function openTool(id){
+  const t = TOOLS.find(x=>x.id===id); if(!t) return;
+  home.classList.remove('show');
+  // lazy create + keep-alive
+  if(!frames[id]){
+    const f = document.createElement('iframe');
+    f.className = 'frame'; f.src = t.src; f.dataset.id = id;
+    f.setAttribute('title', t.name);
+    stage.appendChild(f);
+    frames[id] = f;
+  }
+  Object.values(frames).forEach(f=>f.classList.toggle('show', f.dataset.id===id));
+  setActive(id);
+  crumb.childNodes[0].nodeValue = t.name + ' ';
+  crumbSub.textContent = '';
+  newtab.style.display = ''; newtab.href = t.src;
+  location.hash = id;
+}
+
+// deep-link (#closing 등) + 시작 시 홈
+const start = (location.hash||'').replace('#','');
+if(TOOLS.some(t=>t.id===start)) openTool(start); else goHome();
+window.addEventListener('hashchange', ()=>{
+  const h=(location.hash||'').replace('#','');
+  if(!h) goHome(); else if(TOOLS.some(t=>t.id===h)) openTool(h);
+});
+</script>
+
+<script>
+/* =====================================================================
+   담당 분장표 (roster) — 사람 중심: 팀원 → 담당 대리점
+   - 저장·공유: roster.php (서버 JSON). PHP 없으면 localStorage로 폴백.
+   - 읽기전용 기본 / 편집 토글 / 관리자만 팀원 관리 / 본인은 자기 담당만 편집.
+   ===================================================================== */
+(function(){
+  // 최후 폴백용 최소 seed (정상 경로는 roster.php 또는 roster.seed.json 로드)
+  const SEED = { members:[], agencies:[] };
+  const LS_ME='bctRosterMe', LS_LOCAL='bctRosterLocal', LS_EDIT='bctRosterEdit';
+  let ROSTER = {members:[],agencies:[]};
+  let ME = localStorage.getItem(LS_ME) || '';
+  // 편집 상태는 도구(iframe)에서도 읽는다 — 예: 전월비교 도구의 '확인' 체크칸 잠금 해제.
+  // 허브를 새로 열면 늘 읽기전용에서 시작하므로 여기서 0으로 맞춰둔다.
+  let EDIT = false;
+  try{ localStorage.setItem(LS_EDIT,'0'); }catch(_){}
+  let SERVER_OK = true;
+
+  const meSel=document.getElementById('meSel');
+  const editToggle=document.getElementById('editToggle');
+  const teamBtn=document.getElementById('teamBtn');
+  const modal=document.getElementById('teamModal');
+  const scrMembers=document.getElementById('scrMembers');
+  const scrAgencies=document.getElementById('scrAgencies');
+  const memberList=document.getElementById('memberList');
+  const memberHint=document.getElementById('memberHint');
+
+  const uid=()=> 'm'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+  const active=()=> ROSTER.members.filter(m=>!m.inactive);
+  const meMember=()=> ROSTER.members.find(m=>m.id===ME) || null;
+  const isAdmin=(m)=> !!(m && m.admin);
+  const adminCount=()=> ROSTER.members.filter(m=>m.admin && !m.inactive).length;
+  const agByCode=(c)=> ROSTER.agencies.find(a=>a.code===c);
+  const agLabel=(c)=>{ const a=agByCode(c); return a? (a.code+(a.name? ' '+a.name:'')) : c; };
+  // 사이드바 요약용 짧은 라벨: 코드 + 지역(있으면)
+  const agShort=(c)=>{ const a=agByCode(c); return a? (a.code+(a.region? ' '+a.region:'')) : c; };
+
+  async function serverCall(op, extra){
+    const r = await fetch('roster.php',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(Object.assign({op},extra||{}))});
+    if(!r.ok) throw new Error('http '+r.status);
+    return r.json();
+  }
+  async function rosterLoad(){
+    try{
+      const j = await serverCall('load');
+      ROSTER = {members:Array.isArray(j.members)?j.members:[], agencies:Array.isArray(j.agencies)?j.agencies:[]};
+      SERVER_OK = true;
+    }catch(e){
+      SERVER_OK = false;
+      // PHP 없는 환경(로컬 미리보기 등): 로컬 캐시 → 공식 seed 파일 → 최소 seed 순
+      const cached = localStorage.getItem(LS_LOCAL);
+      if(cached){ ROSTER = JSON.parse(cached); }
+      else {
+        try{ const r=await fetch('roster.seed.json',{cache:'no-store'}); ROSTER = r.ok ? await r.json() : JSON.parse(JSON.stringify(SEED)); }
+        catch(_){ ROSTER = JSON.parse(JSON.stringify(SEED)); }
+      }
+    }
+    if(!Array.isArray(ROSTER.members)) ROSTER.members=[];
+    if(!Array.isArray(ROSTER.agencies)) ROSTER.agencies=[];
+    ROSTER.members.forEach(m=>{ if(!m.id) m.id=uid(); if(!Array.isArray(m.agencies)) m.agencies=[]; });
+  }
+  async function rosterSave(){
+    localStorage.setItem(LS_LOCAL, JSON.stringify(ROSTER));   // 항상 로컬 미러
+    if(!SERVER_OK){ flagLocalOnly(); return; }
+    try{ await serverCall('save',{roster:ROSTER}); }
+    catch(e){ SERVER_OK=false; flagLocalOnly(); }
+  }
+  function flagLocalOnly(){
+    if(memberHint){ memberHint.textContent='⚠ 서버에 저장하지 못했습니다(사내 서버에서 열어야 팀 공유). 지금은 이 PC에만 임시 저장됩니다.'; memberHint.className='hint warn'; }
+  }
+
+  function renderIdentity(){
+    const list=active();
+    meSel.innerHTML = '<option value="">— 본인 선택 —</option>' +
+      list.map(m=>`<option value="${m.id}">${esc(m.name)}${m.admin?' (관리자)':''}</option>`).join('');
+    if(!list.some(m=>m.id===ME)) ME='';
+    meSel.value = ME;
+
+    editToggle.className = 'rb-btn' + (EDIT?' edit-on':'');
+    editToggle.textContent = EDIT ? '✏️ 편집 중 (클릭 시 잠금)' : '🔒 읽기전용 (클릭 시 편집)';
+
+    const canTeam = EDIT && (isAdmin(meMember()) || ROSTER.members.length===0);
+    teamBtn.disabled = !canTeam;
+    teamBtn.title = canTeam ? '' : (EDIT ? '관리자만 팀원 관리를 편집할 수 있습니다.' : '편집 모드에서 사용할 수 있습니다.');
+  }
+
+  editToggle.onclick=()=>{ EDIT=!EDIT; try{localStorage.setItem(LS_EDIT,EDIT?'1':'0');}catch(_){} renderIdentity(); };
+  meSel.onchange=()=>{ ME=meSel.value; localStorage.setItem(LS_ME,ME); renderIdentity(); };
+  // 도구(결산마감 현황판 등)에서 담당자를 바꾸면 사이드바 선택도 같이 맞춘다
+  window.addEventListener('storage',e=>{
+    if(e.key===LS_ME){ ME=localStorage.getItem(LS_ME)||''; renderIdentity(); }
+    else if(e.key===LS_EDIT){ EDIT=(e.newValue==='1'); renderIdentity(); }   // 도구 쪽 잠금 버튼과 양방향
+  });
+  teamBtn.onclick=()=>{ if(teamBtn.disabled) return; openModal(); };
+
+  function openModal(){ showMembers(); modal.classList.add('show'); }
+  function closeModal(){ modal.classList.remove('show'); renderIdentity(); }
+  function showMembers(){ scrAgencies.style.display='none'; scrMembers.style.display=''; renderMembers(); }
+  document.getElementById('closeTeam').onclick=closeModal;
+  modal.addEventListener('mousedown',e=>{ if(e.target===modal) closeModal(); });
+
+  function renderMembers(){
+    memberHint.className='hint'; memberHint.textContent = SERVER_OK
+      ? '변경은 즉시 팀 전체에 저장됩니다.' : '⚠ 사내 서버가 아니라 이 PC에만 임시 저장됩니다.';
+    if(!ROSTER.members.length){ memberList.innerHTML='<div class="hint">아직 팀원이 없습니다. 아래에서 추가하세요. 첫 팀원은 관리자로 지정됩니다.</div>'; return; }
+    memberList.innerHTML = ROSTER.members.map(m=>`
+      <div class="mrow" data-id="${m.id}">
+        <span class="nm">${esc(m.name)}</span>
+        <label><input type="checkbox" class="ck-admin" ${m.admin?'checked':''}>관리자</label>
+        <label><input type="checkbox" class="ck-inact" ${m.inactive?'checked':''}>미사용</label>
+        <button class="agbtn">담당 대리점 (${(m.agencies||[]).length})</button>
+        <button class="btn danger ck-del">삭제</button>
+      </div>`).join('');
+    memberList.querySelectorAll('.mrow').forEach(row=>{
+      const id=row.dataset.id; const m=ROSTER.members.find(x=>x.id===id);
+      row.querySelector('.ck-admin').onchange=(e)=>{
+        if(!e.target.checked && m.admin && adminCount()<=1){ e.target.checked=true; warn('관리자는 최소 1명이 필요합니다.'); return; }
+        m.admin=e.target.checked; rosterSave(); renderMembers();
+      };
+      row.querySelector('.ck-inact').onchange=(e)=>{
+        if(e.target.checked && m.admin && adminCount()<=1){ e.target.checked=false; warn('마지막 관리자는 미사용으로 둘 수 없습니다.'); return; }
+        m.inactive=e.target.checked; rosterSave();
+      };
+      row.querySelector('.agbtn').onclick=()=> openAgencies(id,'members');
+      row.querySelector('.ck-del').onclick=()=>{
+        if(m.admin && adminCount()<=1){ warn('마지막 관리자는 삭제할 수 없습니다.'); return; }
+        if(!confirm(`"${m.name}" 팀원을 삭제할까요?`)) return;
+        ROSTER.members=ROSTER.members.filter(x=>x.id!==id); rosterSave(); renderMembers();
+      };
+    });
+  }
+  function warn(msg){ memberHint.className='hint warn'; memberHint.textContent='⚠ '+msg; }
+
+  document.getElementById('addMember').onclick=()=>{
+    const inp=document.getElementById('newName'); const name=(inp.value||'').trim();
+    if(!name){ warn('이름을 입력하세요.'); return; }
+    const m={id:uid(),name,admin:adminCount()===0,inactive:false,agencies:[]};
+    ROSTER.members.push(m); inp.value=''; rosterSave(); renderMembers();
+  };
+
+  let pickId=null, pickSet=new Set(), pickReturn='members';
+  function openAgencies(id, back){
+    const m=ROSTER.members.find(x=>x.id===id); if(!m) return;
+    pickId=id; pickReturn=back||'members'; pickSet=new Set(m.agencies||[]);
+    document.getElementById('agFor').textContent=m.name;
+    document.getElementById('agSearch').value='';
+    scrMembers.style.display='none'; scrAgencies.style.display='';
+    if(!modal.classList.contains('show')) modal.classList.add('show');
+    renderAgList();
+  }
+  function renderAgList(){
+    const q=(document.getElementById('agSearch').value||'').trim().toLowerCase();
+    const rows=ROSTER.agencies.filter(a=>!q || a.code.toLowerCase().includes(q) || (a.name||'').toLowerCase().includes(q));
+    document.getElementById('agList').innerHTML = rows.length ? rows.map(a=>`
+      <label class="ag-item">
+        <input type="checkbox" data-code="${esc(a.code)}" ${pickSet.has(a.code)?'checked':''}>
+        <span class="code">${esc(a.code)}</span>
+        <span class="an">${esc(a.name||'(이름 미정)')}</span>
+        <span class="cbadge ${(a.comp||'SNKO').toLowerCase()}">${esc(a.comp||'SNKO')}</span>
+        <span class="meta">${esc(a.region||'')}</span>
+      </label>`).join('') : '<div class="hint" style="padding:12px">검색 결과가 없습니다. 아래에서 새 대리점을 추가하세요.</div>';
+    document.getElementById('agList').querySelectorAll('input[type=checkbox]').forEach(cb=>{
+      cb.onchange=()=>{ const c=cb.dataset.code; if(cb.checked) pickSet.add(c); else pickSet.delete(c); };
+    });
+  }
+  document.getElementById('agSearch').oninput=renderAgList;
+  document.getElementById('agAdd').onclick=()=>{
+    const code=(document.getElementById('agCode').value||'').trim();
+    if(!code){ return; }
+    if(agByCode(code)){ pickSet.add(code); } else {
+      ROSTER.agencies.push({code,
+        name:(document.getElementById('agName').value||'').trim(),
+        comp:document.getElementById('agComp').value||'SNKO',
+        region:(document.getElementById('agRegion').value||'').trim()});
+      pickSet.add(code);
+    }
+    document.getElementById('agCode').value=''; document.getElementById('agName').value='';
+    document.getElementById('agRegion').value='';
+    renderAgList();
+  };
+  document.getElementById('agSave').onclick=()=>{
+    const m=ROSTER.members.find(x=>x.id===pickId);
+    if(m) m.agencies=[...pickSet];
+    rosterSave();
+    if(pickReturn==='close') closeModal(); else showMembers();
+  };
+  const backFn=()=>{ if(pickReturn==='close') closeModal(); else showMembers(); };
+  document.getElementById('agCancel').onclick=backFn;
+  document.getElementById('backToMembers').onclick=backFn;
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  rosterLoad().then(renderIdentity);
+})();
+</script>
+
+<!-- BCT-ENTER-TO-NEXT-FIELD : Enter 키로 다음 입력란 이동 (전 툴 공통) -->
+<script>
+(function(){
+  function visible(el){ if(el.disabled) return false; if(!el.getClientRects().length) return false; return true; }
+  function focusables(){
+    return Array.prototype.filter.call(document.querySelectorAll('input, select, textarea, button'),
+      function(el){ var t=(el.type||'').toLowerCase(); if(el.tagName==='INPUT'&&t==='hidden') return false; return visible(el); });
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.key!=='Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    if(e.isComposing || e.keyCode===229) return;
+    var el=e.target; if(!el || !el.tagName) return;
+    var tag=el.tagName, type=(el.type||'').toLowerCase();
+    if(tag==='TEXTAREA') return;
+    if(tag!=='INPUT' && tag!=='SELECT') return;
+    if(tag==='INPUT' && ['button','submit','reset','checkbox','radio','file','range'].indexOf(type)>=0) return;
+    var list=focusables(); var i=list.indexOf(el); if(i<0) return;
+    var next=list[i+1]; if(!next) return;
+    e.preventDefault(); e.stopPropagation(); next.focus();
+    if(next.tagName==='INPUT'){ var nt=(next.type||'').toLowerCase();
+      if(['text','search','tel','url','email','number','password'].indexOf(nt)>=0){ try{next.select();}catch(_){}}}
+  }, true);
+})();
+</script>
+</body>
+</html>

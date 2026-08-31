@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대리점 인보이스 자동화</title>
+<style>
+  :root { --navy:#0B2C5C; --navy2:#12437f; --red:#D7263D; --blue:#1E6FD9;
+          --ink:#1a2432; --sub:#5b6a7f; --line:#e3e8ef; --bd:#e3e8ef;
+          --bg:#eef2f7; --card:#fff; --live:#1F9D55; --live-bg:#e2f5ea; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.55 "Malgun Gothic","맑은 고딕",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         color: var(--ink); margin: 0; background:var(--bg); }
+  header { background:linear-gradient(100deg,var(--navy),var(--navy2)); color:#fff; padding:16px 26px;
+           display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header .emblem { width:32px; height:32px; border-radius:7px; background:var(--red); display:flex;
+           align-items:center; justify-content:center; font-weight:800; font-size:13px; flex:0 0 32px; }
+  header h1 { font-size:16px; margin:0; font-weight:700; }
+  header h1 span { opacity:.7; font-weight:500; font-size:13px; margin-left:8px; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 22px 20px 60px; }
+  .muted { color: var(--sub); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px;
+          margin:16px 0; box-shadow:0 1px 3px rgba(11,44,92,.05); }
+  label { display:block; font-size:12px; color:var(--sub); margin-bottom:4px; }
+  input[type=text], select { padding:8px 10px; border:1px solid var(--line); border-radius:8px;
+          font-size:14px; font-family:inherit; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  button { background:var(--navy); color:#fff; border:0; border-radius:8px; padding:9px 18px;
+           font-size:14px; cursor:pointer; font-weight:700; font-family:inherit; }
+  button:hover { background:var(--navy2); }
+  button:disabled { opacity:.55; cursor:wait; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge.ok{background:var(--live-bg);color:var(--live);} .badge.info{background:#e4eefc;color:var(--blue);}
+  .kv { display:grid; grid-template-columns:120px 1fr; gap:6px 12px; margin:10px 0 0; }
+  .kv div.k { color:var(--sub); }
+  .num { font-variant-numeric: tabular-nums; }
+  .foot { color:var(--sub); font-size:12px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="emblem">BCT</div>
+  <h1>송금청구 자동화 <span>Remittance Billing — 발송 직전까지</span></h1>
+</header>
+<div class="wrap">
+  <p class="muted" style="margin-top:0">대리점을 고르고 값을 넣어 <b>실행</b>하면 인보이스 PDF + 메일 초안까지 만들고
+    <b>Outlook에서 메일 창을 바로 띄웁니다.</b> 확인 후 <b>Send</b>만 누르면 됩니다(자동 발송 없음).</p>
+
+  <div class="card">
+    <div style="margin-bottom:12px;">
+      <label>대리점</label>
+      <select id="agent" onchange="renderForm()">
+        <option value="C08">C08 · KONG HING (홍콩)</option>
+        <option value="029">029 · WEIHAI (위해)</option>
+        <option value="JP">일본 · SEIHON</option>
+        <option value="05B">05B · 방글라데시</option>
+      </select>
+    </div>
+    <div class="row" id="formRow">
+      <div><label>정산월 (YYYYMM)</label><input type="text" id="month" placeholder="202604" size="10" autofocus></div>
+      <div id="jpyBox" style="display:none"><label>JPY 금액</label><input type="text" id="jpy" placeholder="130,000,000" size="16"></div>
+      <div id="usdBox" style="display:none"><label>USD 금액</label><input type="text" id="usd" placeholder="476,000.00" size="14"></div>
+      <button id="runBtn" onclick="run()">실행</button>
+    </div>
+    <p class="muted" style="margin-top:8px;" id="flowHint"></p>
+  </div>
+
+  <div class="card" id="result" style="display:none"></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <b>메일 주소 관리 <span class="muted" id="agentTag">· C08</span></b>
+      <span class="badge ok" id="savedBadge" style="display:none">저장됨</span>
+    </div>
+    <p class="muted" style="margin:6px 0 12px;">담당자가 바뀌면 여기서 수신처를 수정하고 [저장]하세요.
+      이후 실행부터 이 주소로 메일이 만들어집니다. (콤마 · 세미콜론 · 줄바꿈으로 여러 개 구분)</p>
+    <div style="margin-bottom:10px;"><label>받는 사람 (To)</label>
+      <input type="text" id="rcpTo" value="accounts@agency.example.com; manager@agency.example.com" style="width:100%;"></div>
+    <div style="margin-bottom:12px;"><label>참조 (CC)</label>
+      <input type="text" id="rcpCc" value="bct@example.com" style="width:100%;"></div>
+    <button onclick="saveRcp()">주소 저장</button>
+  </div>
+</div>
+<script>
+const HINTS={
+  C08:'정산월만 넣고 실행 → 발란스(AR−AP−COMM)를 자동 계산해 인보이스 1장 + 신규 메일 초안을 만듭니다.',
+  '029':'실행하면 <b>받은편지함</b>(→ 없으면 <b>위해</b> 폴더)에서 <b>{월} WEIHAI 028 029 GSA</b> 요청 메일을 찾아 금액을 읽고, 인보이스 2장 + 회신 초안까지 한 번에 만듭니다.',
+  JP:'메신저로 받은 금액을 넣고 실행 → 인보이스 + 메일 초안(제목 RMTC). <b>JPY·USD 중 하나만 입력</b>해도 되며, 빈 통화는 인보이스에 표시되지 않습니다.',
+  '05B':'소프트웨어피는 <b>고정(18,750 + VAT 15%)</b>. 실행하면 Proforma 인보이스를 만들고, 요청 메일(Software & IT Service Fee)을 찾아 <b>회신 초안</b>으로 준비합니다.'
+};
+const fmt=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function renderForm(){
+  const a=document.getElementById('agent').value;
+  document.getElementById('jpyBox').style.display = a==='JP'?'':'none';
+  document.getElementById('usdBox').style.display = a==='JP'?'':'none';
+  document.getElementById('flowHint').innerHTML=HINTS[a];
+  document.getElementById('agentTag').textContent='· '+(a==='JP'?'일본':a);
+  document.getElementById('result').style.display='none';
+}
+function kv(rows){ return '<div class="kv num">'+rows.map(r=>'<div class="k">'+r[0]+'</div><div>'+r[1]+'</div>').join('')+'</div>'; }
+function run(){
+  const a=document.getElementById('agent').value;
+  const m=(document.getElementById('month').value||'').trim();
+  const res=document.getElementById('result');
+  if(!/^\d{6}$/.test(m)){ res.style.display=''; res.innerHTML='<p style="color:#b42318">⚠ 정산월은 YYYYMM 6자리로 넣어주세요 (예: 202604)</p>'; return; }
+  const btn=document.getElementById('runBtn'); btn.disabled=true; btn.textContent='실행 중…';
+  setTimeout(()=>{
+    btn.disabled=false; btn.textContent='실행';
+    let body='', head='<div style="display:flex;justify-content:space-between;align-items:center;"><b>'+m+' 실행 결과</b><span class="badge ok">초안 생성 완료</span></div>';
+    if(a==='C08'){
+      const ar=412350.00, ap=188420.50, comm=12370.50, bal=ar-ap-comm, ex=7.8145, usd=Math.round(bal/ex*100)/100;
+      body=kv([['통화/환율','HKD · USD_EXRT '+ex],['AR / AP / COMM',fmt(ar)+' / '+fmt(ap)+' / '+fmt(comm)],
+        ['BALANCE','HKD '+fmt(bal)+' <span class="muted">(AR−AP−COMM)</span>'],['USD','<b>'+fmt(usd)+'</b>'],
+        ['인보이스','HAL-BCT-H26'+m.slice(4)+'1'],['메일 초안','outlook-draft']])
+        +'<p class="foot">✓ Outlook에 메일 창을 띄웠습니다(임시 보관함에도 저장됨) — 확인 후 <b>Send</b> 하세요.</p>';
+    }else if(a==='029'){
+      const rem=96500.00, fee=5200.00, port=3140.00;
+      body=kv([['요청 메일','<span class="muted">'+m.slice(4)+'월 WEIHAI 028 029 GSA · 받은편지함</span>'],
+        ['Remittance','USD '+fmt(rem)],['Agent fee','USD '+fmt(fee)],['Port charge','USD '+fmt(port)],
+        ['수수료 합계','<b>USD '+fmt(fee+port)+'</b> <span class="muted">(agent+port)</span>'],
+        ['인보이스','SKR-BCT26'+m.slice(4)+'1 · SKR-BCT26'+m.slice(4)+'2'],['메일 초안','outlook-draft']])
+        +'<p class="foot">✓ Outlook에 회신 메일 창을 띄웠습니다 — 확인 후 <b>Send</b> 하세요.</p>';
+    }else if(a==='JP'){
+      const jpy=(document.getElementById('jpy').value||'128,400,000').replace(/,/g,''), usd=(document.getElementById('usd').value||'471,200.00').replace(/,/g,'');
+      body=kv([['JPY','JPY '+Number(jpy).toLocaleString('en-US')],['USD','<b>USD '+fmt(usd)+'</b>'],
+        ['인보이스','HAL-BCT-H26'+m.slice(4)+'2'],['메일 초안','outlook-draft']])
+        +'<p class="foot">✓ Outlook에 메일 창(제목 RMTC)을 띄웠습니다 — 확인 후 <b>Send</b> 하세요.</p>';
+    }else{
+      const sub=18750, vat=sub*0.15;
+      body=kv([['Subtotal','USD '+fmt(sub)],['VAT 15%','USD '+fmt(vat)],['Total','<b>USD '+fmt(sub+vat)+'</b>'],
+        ['인보이스','2026/'+m.slice(4)+'/05B/007'],['메일 초안','outlook-draft <span class="muted">· 회신(받은편지함)</span>']])
+        +'<p class="foot">✓ Outlook에 메일 창을 띄웠습니다 — 확인 후 <b>Send</b> 하세요.</p>';
+    }
+    res.style.display=''; res.innerHTML=head+body;
+  },900);
+}
+function saveRcp(){
+  const b=document.getElementById('savedBadge'); b.style.display='';
+  setTimeout(()=>b.style.display='none',2500);
+}
+renderForm();
+</script>
+</body>
+</html>

@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대리점 송금현황판</title>
+<style>
+  :root{
+    --navy:#0B2C5C; --navy2:#12437f; --red:#D7263D; --gold:#ffd24a;
+    --ink:#1a2432; --sub:#5b6a7f; --line:#e3e8ef; --bg:#eef2f7; --card:#fff;
+    --live:#1F9D55; --live-bg:#e2f5ea; --ai:#1E6FD9; --ai-bg:#e4eefc;
+    --snko:#1E6FD9; --snko-bg:#e4eefc; --halk:#1F9D55; --halk-bg:#eafaf0;
+    --warn:#b45309; --warn-bg:#fff6e6;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:"Malgun Gothic","맑은 고딕",system-ui,-apple-system,sans-serif;
+       color:var(--ink);background:var(--bg);font-size:13px;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+  /* ---------- Toolbar ---------- */
+  .tb{background:var(--card);border-bottom:1px solid var(--line);padding:9px 16px;display:flex;
+      align-items:center;gap:10px;flex-wrap:wrap;flex:0 0 auto}
+  .tb .grp{display:flex;align-items:center;gap:7px}
+  .tb .sp{flex:1}
+  .tb h1{font-size:15px;margin:0;font-weight:800;color:var(--navy);letter-spacing:-.2px;white-space:nowrap}
+  .tb h1 b{color:var(--red)}
+  .tb .sub{font-size:11px;color:var(--sub);margin-left:2px}
+  label.f{font-size:11.5px;color:var(--sub);display:inline-flex;align-items:center;gap:5px}
+  input[type=month]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit}
+  select.me{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;font-family:inherit;max-width:150px}
+  .btn{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;
+       font-size:12.5px;color:var(--ink);white-space:nowrap;font-family:inherit}
+  .btn:hover{border-color:#c9d6e8;background:#f4f7fb}
+  .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700}
+  .btn.primary:hover{background:var(--navy2)}
+  .btn.gold{background:var(--gold);color:#3a2d00;border-color:#e9bd2f;font-weight:700}
+  .btn.ghost{background:#f4f7fb}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);cursor:pointer;
+          padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .toggle input{width:15px;height:15px}
+  .pill{font-size:11px;padding:4px 9px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .pill.ok{color:var(--live);background:var(--live-bg)} .pill.local{color:var(--warn);background:var(--warn-bg)}
+  .pill.save{color:var(--ai);background:var(--ai-bg)}
+
+  /* ---------- 담당자 '완료' 표시 (비통상비용·일반관리비 툴과 같은 모양) ---------- */
+  .donebtn{border:1px solid var(--line);background:#f4f6f9;border-radius:20px;padding:7px 13px;
+       font-size:12.5px;color:var(--sub);cursor:pointer;font-family:inherit;white-space:nowrap}
+  .donebtn:hover:not(:disabled){border-color:#c9d6e8;background:#eef3f9}
+  .donebtn.on{background:#e6f5ee;border-color:#a7d9c4;color:#0a7d55;font-weight:700}
+  .donebtn:disabled{cursor:not-allowed;opacity:.65}
+  table.done{border-collapse:collapse;width:100%;font-size:12.5px}
+  table.done th,table.done td{border:1px solid var(--line);padding:7px 12px;text-align:center;white-space:nowrap}
+  table.done th{background:#f2f6fc;color:var(--navy);font-weight:700}
+  table.done td.l,table.done th.l{text-align:left;font-weight:700}
+  table.done tr.me-row td{background:#fffdf3}
+  .dn-yes{color:#0a7d55;font-weight:700}
+  .dn-no{color:var(--sub)}
+  .dn-cnt{font-variant-numeric:tabular-nums;color:var(--sub);font-weight:400}
+  .dn-cnt b{color:var(--ink)}
+  .dn-clear{margin-left:8px;border:1px solid var(--line);background:#fff;border-radius:6px;
+       padding:1px 7px;font-size:11px;color:var(--sub);cursor:pointer;font-family:inherit}
+  .dn-clear:hover{border-color:#f3b6bf;color:var(--red)}
+
+  /* ---------- Board ---------- */
+  .wrap{flex:1;overflow:auto;padding:12px 16px 60px}
+  table.board{border-collapse:separate;border-spacing:0;width:100%;min-width:1080px;background:#fff;
+              border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  table.board th,table.board td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);
+              padding:5px 7px;text-align:center;vertical-align:middle}
+  table.board th{background:#f2f6fc;color:var(--navy);font-size:11.5px;font-weight:700;position:sticky;top:0;z-index:2}
+  table.board th:last-child,table.board td:last-child{border-right:0}
+  table.board .grp-th{text-align:center}
+  .comp-row td{background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;text-align:left;
+              font-weight:800;font-size:12.5px;letter-spacing:.3px;padding:6px 12px;position:sticky;left:0}
+  .comp-row .n{opacity:.8;font-weight:600;font-size:11px;margin-left:8px}
+  td.mine{background:#fffdf3}
+  tr.line:hover td{background:#f0f6ff}
+  tr.line:hover td.mine{background:#fbf6e0}
+  td input,td select{width:100%;border:1px solid transparent;background:transparent;font-size:12.5px;
+              padding:4px 5px;border-radius:6px;font-family:inherit;text-align:center;color:var(--ink)}
+  td input:hover,td select:hover{border-color:var(--line)}
+  td input:focus,td select:focus{border-color:var(--ai);background:#fff;outline:none;box-shadow:0 0 0 2px var(--ai-bg)}
+  td input.amt{text-align:right}
+  td input.name,td input.rmk{text-align:left}
+  td .code-in{font-weight:700;color:var(--navy)}
+  td.actions{white-space:nowrap}
+  .ic-btn{border:none;background:none;cursor:pointer;font-size:14px;padding:2px 4px;border-radius:6px;opacity:.6}
+  .ic-btn:hover{opacity:1;background:#e8eef7}
+  .cur-badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:20px}
+  .cur-badge.snko{background:var(--snko-bg);color:var(--snko)} .cur-badge.halk{background:var(--halk-bg);color:var(--halk)}
+  body.locked td input,body.locked td select{pointer-events:none;color:var(--ink)}
+  body.locked .ic-btn,body.locked .addline-btn,body.locked .drag-h{display:none}
+  /* ---------- 대리점 순서 끌어 옮기기 ---------- */
+  td.drag{width:26px;padding:0 2px}
+  /* 손잡이는 기본에서도 눌러 보일 만큼 진해야 한다 — 너무 연하면 끌 수 있는 줄 모른다 */
+  .drag-h{cursor:grab;color:#9fb0c6;font-size:14px;line-height:1;padding:3px 2px;display:inline-block;
+          user-select:none;-webkit-user-select:none}
+  .drag-h:active{cursor:grabbing}
+  tr.line:hover .drag-h{color:var(--navy)}
+  tr.dragging td{opacity:.35}
+  tr.drop-before td{box-shadow:inset 0 3px 0 0 var(--ai)}
+  tr.drop-after td{box-shadow:inset 0 -3px 0 0 var(--ai)}
+  tr.comp-row.drop-into td{box-shadow:inset 0 -3px 0 0 var(--gold)}
+  .addline-btn{margin:6px 0 0;font-size:12px;color:var(--ai);background:#eef4ff;border:1px dashed #b9d0f2;
+              border-radius:8px;padding:6px 12px;cursor:pointer}
+  .addline-btn:hover{background:#dfeafd}
+  .empty{max-width:560px;margin:8vh auto;text-align:center;color:var(--sub);line-height:1.7}
+  .empty h2{color:var(--ink);font-size:18px;margin:0 0 6px}
+  .empty .btn{margin:4px}
+
+  /* ---------- Modal ---------- */
+  .ov{position:fixed;inset:0;background:rgba(6,18,38,.5);display:none;align-items:flex-start;
+      justify-content:center;z-index:100;padding:4vh 16px;overflow:auto}
+  .ov.show{display:flex}
+  .modal{background:#fff;width:840px;max-width:100%;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.35);
+      display:flex;flex-direction:column;max-height:92vh}
+  .modal-h{padding:15px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .modal-h h2{margin:0;font-size:16px}
+  .modal-h .sp{flex:1}
+  .modal-b{padding:16px 20px;overflow:auto}
+  .modal-f{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .fld{display:grid;grid-template-columns:88px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+  .fld label{font-size:12px;color:var(--sub)}
+  .fld input,.fld select{padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit}
+  .hint{font-size:11.5px;color:var(--sub);line-height:1.6}
+  .hint.warn{color:var(--red)}
+  .copybar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;
+           background:#f6f9fd;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .copybar .lbl{font-size:11.5px;color:var(--sub);min-width:56px}
+  .copybar .val{flex:1;font-size:12px;color:var(--ink);word-break:break-all}
+
+  /* ---------- Email preview (참조 메일 서식 재현) ---------- */
+  #mailBody{font-family:"맑은 고딕","Malgun Gothic",sans-serif;font-size:13px;color:#000;line-height:1.5}
+  #mailBody p{margin:0 0 4px}
+  #mailBody .greet{margin:8px 0}
+  #mailBody table.mail{border-collapse:collapse;margin:10px 0;font-size:12px}
+  #mailBody table.mail th,#mailBody table.mail td{border:1px solid #000;padding:3px 6px;text-align:center}
+  #mailBody table.mail th{background:#dbe5f1;font-weight:700}
+  #mailBody table.mail td.al{text-align:left}
+  #mailBody table.mail td.ar{text-align:right}
+  #mailBody table.mail td:first-child,#mailBody table.mail th:first-child{white-space:nowrap}
+  #mailBody .note{font-size:11.5px;color:#333;margin:2px 0}
+  #mailBody .sig{margin-top:12px;font-size:12px;color:#333;white-space:pre-line}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;
+         padding:10px 18px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:300;
+         opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<script>try{if(!localStorage.getItem('bctRosterMe')){localStorage.setItem('bctRosterMe','m_3')}}catch(e){}</script>
+  <div class="tb">
+    <div class="grp">
+      <h1>🏦 대리점 <b>송금현황</b></h1>
+      <span class="sub">본사 입금(AR) · 자금팀 통보</span>
+    </div>
+    <div class="grp">
+      <label class="f">📅 <input type="month" id="period"></label>
+    </div>
+    <div class="grp">
+      <label class="f">👤 <select class="me" id="meSel"></select></label>
+    </div>
+    <div class="sp"></div>
+    <span class="pill save" id="statusPill">불러오는 중…</span>
+  </div>
+
+  <div class="tb" style="padding-top:7px;padding-bottom:7px;background:#f8fafd">
+    <button class="btn ghost" id="btnCarry">↩ 지난달 이월</button>
+    <button class="btn ghost" id="btnMine">＋ 내 담당 대리점 추가</button>
+    <button class="btn ghost" id="btnAdd">＋ 대리점 추가</button>
+    <label class="toggle"><input type="checkbox" id="ckMine"> 내 담당만 보기</label>
+    <label class="toggle"><input type="checkbox" id="ckLock"> 🔒 읽기전용</label>
+    <div class="sp"></div>
+    <button class="btn ghost" id="btnFillBook" title="회계시스템(미결조회)에서 실제 입금액·입금일을 읽어 최종송금 칸을 채웁니다">⬇ 회계에서 최종송금 채우기</button>
+    <button class="donebtn" id="btnDone">✅ 내 담당분 완료</button>
+    <button class="btn ghost" id="btnDoneList">📋 담당자 완료 현황</button>
+    <button class="btn primary" id="btnMail">✉️ 자금팀 이메일 만들기</button>
+  </div>
+
+  <div class="wrap" id="wrap"></div>
+
+  <!-- 대리점 추가 모달 -->
+  <div class="ov" id="addOv">
+    <div class="modal" style="width:440px">
+      <div class="modal-h"><h2>＋ 대리점 줄 추가</h2><div class="sp"></div></div>
+      <div class="modal-b">
+        <div class="fld"><label>회사</label><select id="adComp"><option value="SNKO">장금 (SNKO)</option><option value="HALK">흥아 (HALK)</option></select></div>
+        <div class="fld"><label>CODE</label><input id="adCode" placeholder="예: 082"></div>
+        <div class="fld"><label>대리점</label><input id="adName" placeholder="예: 필리핀"></div>
+        <div class="fld"><label>통화</label><input id="adCur" list="curList" value="USD"></div>
+        <div class="hint">저장 후 표에서 금액·일자·비고를 채우세요.</div>
+      </div>
+      <div class="modal-f"><span class="sp"></span>
+        <button class="btn" id="adCancel">취소</button>
+        <button class="btn primary" id="adSave">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 담당자 완료 현황 모달 (총괄용) -->
+  <div class="ov" id="doneOv">
+    <div class="modal" style="width:640px">
+      <div class="modal-h">
+        <h2>✅ 담당자 완료 현황</h2>
+        <span class="hint" id="dnMonth" style="margin-left:2px"></span>
+        <div class="sp"></div>
+        <button class="btn" id="dnRefresh">↻ 새로고침</button>
+        <button class="ic-btn" id="dnClose" style="font-size:20px">✕</button>
+      </div>
+      <div class="modal-b">
+        <div id="dnBox"></div>
+        <div class="hint" id="dnHint" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 이메일 모달 -->
+  <div class="ov" id="mailOv">
+    <div class="modal">
+      <div class="modal-h">
+        <h2>✉️ 자금팀 통보 이메일</h2>
+        <div class="sp"></div>
+        <button class="ic-btn" id="mailClose" style="font-size:20px">✕</button>
+      </div>
+      <div class="modal-b">
+        <div class="copybar">
+          <span class="lbl">제목</span><span class="val" id="mSubj"></span>
+          <button class="btn" id="copySubj">복사</button>
+        </div>
+        <div class="copybar">
+          <span class="lbl">받는사람</span>
+          <input class="val" id="mTo" style="border:1px solid var(--line);border-radius:6px;padding:6px 8px">
+          <button class="btn" id="copyTo">복사</button>
+        </div>
+        <div class="copybar">
+          <span class="lbl">참조</span>
+          <input class="val" id="mCc" style="border:1px solid var(--line);border-radius:6px;padding:6px 8px">
+          <button class="btn" id="copyCc">복사</button>
+        </div>
+        <div style="border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff">
+          <div id="mailBody"></div>
+        </div>
+      </div>
+      <div class="modal-f">
+        <span class="hint" id="mailHint">「.eml로 내보내기」로 받은 파일을 더블클릭하면 제목·수신자·본문 표가 채워진 아웃룩 초안으로 열립니다.</span>
+        <span class="sp"></span>
+        <button class="btn" id="editSig">서명 편집</button>
+        <button class="btn gold" id="emlBtn">📧 .eml로 내보내기</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="curList">
+    <option>USD</option><option>CNY</option><option>INR</option><option>VND</option><option>JPY</option>
+    <option>THB</option><option>PHP</option><option>IDR</option><option>PKR</option><option>LKR</option>
+    <option>BDT</option><option>KHR</option><option>MMK</option><option>HKD</option><option>TWD</option>
+    <option>SGD</option><option>MYR</option><option>RUB</option><option>EUR</option>
+  </datalist>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   대리점 송금현황판 — 본사 입금(AR) 현황 취합 + 자금팀 통보 이메일 생성
+   - 팀 공유 저장: api.php (월별 JSON). PHP 없으면 localStorage 데모.
+   - 담당자(roster): 허브 ../roster.php → ../roster.seed.json 폴백.
+   - 한 줄 = (회사·CODE·통화·seq). 통화 여러 줄 지원.
+   ===================================================================== */
+const COMP = { SNKO:{ko:'장금', full:'장금상선'}, HALK:{ko:'흥아', full:'흥아라인'} };
+const COMP_ORDER = ['SNKO','HALK'];
+const DONE_OPTS = ['', 'Y', 'EST', 'ACT'];
+const HUB_LS_ME='bctRosterMe', HUB_LS_LOCAL='bctRosterLocal';
+const LS_SIG='remitEmailSig', LS_TO='remitEmailTo', LS_CC='remitEmailCc';
+
+const $ = s => document.querySelector(s);
+const el = (t,c)=>{const e=document.createElement(t); if(c) e.className=c; return e;};
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = ()=> 'ln_'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+
+let ROSTER = {members:[], agencies:[]};
+let ME = localStorage.getItem(HUB_LS_ME) || '';
+let SERVER_OK = true;
+let PERIOD = '';            // YYYYMM
+let LINES = {};             // id -> line
+let ordSeq = 0;
+
+/* ---------- 상태 표시 ---------- */
+function status(kind, txt){
+  const p=$('#statusPill'); p.className='pill '+kind; p.textContent=txt;
+}
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+/* ---------- roster ---------- */
+async function loadRoster(){
+  try{
+    const r=await fetch('../roster.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'load'})});
+    if(r.ok){ const j=await r.json(); if(j&&Array.isArray(j.members)){ ROSTER=j; return; } }
+  }catch(e){}
+  try{ const c=localStorage.getItem(HUB_LS_LOCAL); if(c){ const j=JSON.parse(c); if(j&&Array.isArray(j.members)){ ROSTER=j; return; } } }catch(e){}
+  try{ const r=await fetch('../roster.seed.json',{cache:'no-store'}); if(r.ok){ const j=await r.json(); if(j&&Array.isArray(j.members)){ ROSTER=j; } } }catch(e){}
+}
+const agByCode = c => ROSTER.agencies.find(a=>a.code===c);
+const meMember = () => ROSTER.members.find(m=>m.id===ME) || null;
+function renderMeSel(){
+  const sel=$('#meSel'); const list=ROSTER.members.filter(m=>!m.inactive);
+  sel.innerHTML='<option value="">— 본인 선택 —</option>'+list.map(m=>`<option value="${m.id}">${esc(m.name)}${m.admin?' (관리자)':''}</option>`).join('');
+  if(!list.some(m=>m.id===ME)) ME='';
+  sel.value=ME;
+}
+$('#meSel').onchange=()=>{ ME=$('#meSel').value; localStorage.setItem(HUB_LS_ME,ME); render(); renderDone(); };
+window.addEventListener('storage',e=>{ if(e.key===HUB_LS_ME){ ME=localStorage.getItem(HUB_LS_ME)||''; renderMeSel(); render(); renderDone(); } });
+
+/* ---------- 기간 ---------- */
+function nowPeriod(){ const d=new Date(); return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0'); }
+function prevPeriod(p){ let y=+p.slice(0,4), m=+p.slice(4,6)-1; if(m<1){m=12;y--;} return y+String(m).padStart(2,'0'); }
+function pToInput(p){ return p.slice(0,4)+'-'+p.slice(4,6); }
+function inputToP(v){ return (v||'').replace('-',''); }
+
+/* ---------- 서버 I/O (폴백: localStorage) ---------- */
+const lsKey = p => 'remitBoard_'+p;
+async function api(action, body){
+  const url='api.php?action='+action;
+  const opt = body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {};
+  const r=await fetch(url,opt); if(!r.ok) throw new Error('http '+r.status); return r.json();
+}
+function demoSeed(){
+  const rows=[
+    ['SNKO','02H','산터우','USD', 125000.00,'-05', 120000.00,'-12','done','',    '송국환'],
+    ['SNKO','050','대만',  'USD',  68450.00,'-07',  68450.00,'-15','done','',    '송국환'],
+    ['SNKO','082','필리핀','USD',  41200.00,'-06',      null,''   ,''    ,'회신 대기','고준영'],
+    ['SNKO','190','태국',  'USD',  93800.00,'-08',  90000.00,'-18','done','부분 송금','고준영'],
+    ['SNKO','323','인도',  'USD',      null,''   ,      null,''   ,''    ,'입금 없음','박정욱'],
+    ['HALK','S20','대만',  'USD',  55600.00,'-07',  55600.00,'-14','done','',    '박정욱'],
+    ['HALK','S17','필리핀','USD',  23900.00,'-11',      null,''   ,''    ,'금주 송금 예정','박해성'],
+    ['HALK','C09','단둥',  'USD',  17300.00,'-10',  17300.00,'-19','done','',    '박해성'],
+  ];
+  const o={}; const ym=pToInput(PERIOD);
+  rows.forEach((r,i)=>{ o['seed'+i]={comp:r[0],code:r[1],name:r[2],cur:r[3],
+    avail_amt:r[4],avail_date:r[4]!=null?ym+r[5]:'',last_amt:r[6],last_date:r[6]!=null?ym+r[7]:'',
+    done:r[8],remark:r[9],show:true,ord:i,by:r[10],at:new Date().toISOString()}; });
+  return o;
+}
+async function boardLoad(){
+  LINES={}; ordSeq=0;
+  try{
+    const r=await fetch('api.php?action=load&period='+PERIOD,{cache:'no-store'});
+    if(!r.ok) throw new Error('http '+r.status);
+    const j=await r.json();
+    SERVER_OK=true;
+    LINES = (j.lines && typeof j.lines==='object') ? j.lines : {};
+  }catch(e){
+    SERVER_OK=false;
+    const c=localStorage.getItem(lsKey(PERIOD));
+    LINES = c ? JSON.parse(c) : (PERIOD===nowPeriod() ? demoSeed() : {});
+  }
+  Object.values(LINES).forEach(l=>{ if(typeof l.ord==='number' && l.ord>=ordSeq) ordSeq=l.ord+1; });
+}
+function mirrorLocal(){ localStorage.setItem(lsKey(PERIOD), JSON.stringify(LINES)); }
+/* arr: [{id,...} | {id,_delete}]
+   opt.keepDone : 자료가 아니라 '보이는 차례'만 바뀐 경우(순서 끌어 옮기기) 완료를 풀지 않는다 */
+async function saveLines(arr, opt){
+  mirrorLocal();
+  if(!SERVER_OK){ status('local','이 PC에만 임시저장'); }
+  else{
+    status('save','저장 중…');
+    try{ await api('saveLines',{period:PERIOD, lines:arr}); status('ok','저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})); }
+    catch(e){ SERVER_OK=false; status('local','이 PC에만 임시저장'); }
+  }
+  // 내용이 바뀌었으니 본인의 그 달 '완료'는 푼다(켜져 있을 때만) — 다시 확인받아야 한다
+  if(!(opt&&opt.keepDone)) await releaseDoneOnEdit();
+}
+/* 줄 하나 저장(디바운스) */
+const dirty=new Set(); let saveTimer=null;
+function queueSave(id){ dirty.add(id); clearTimeout(saveTimer); saveTimer=setTimeout(flushSave,600); }
+function flushSave(){
+  if(!dirty.size) return;
+  const arr=[...dirty].map(id=>LINES[id]?Object.assign({id},LINES[id]):null).filter(Boolean);
+  dirty.clear(); if(arr.length) saveLines(arr);
+}
+
+/* ---------- 줄 생성/삭제 ---------- */
+function newLine(comp, code, name, cur){
+  const id=uid();
+  LINES[id]={comp, code:code||'', name:name||'', cur:cur||'USD',
+    avail_amt:null, avail_date:'', last_amt:null, last_date:'', done:'', remark:'', show:true,
+    ord:ordSeq++, by:(meMember()?meMember().name:''), at:new Date().toISOString()};
+  return id;
+}
+function delLine(id){ if(!LINES[id]) return; delete LINES[id]; saveLines([{id,_delete:true}]); render(); }
+function addCurrency(srcId){
+  const s=LINES[srcId]; if(!s) return;
+  const id=newLine(s.comp, s.code, s.name, '');
+  LINES[id].ord=s.ord+0.5;           // 같은 대리점 바로 아래
+  saveLines([Object.assign({id},LINES[id])]); render();
+  const inp=document.querySelector(`tr[data-id="${id}"] input.cur`); if(inp) inp.focus();
+}
+
+/* ---------- 렌더 ---------- */
+function mineCodes(){ const m=meMember(); return new Set(m?(m.agencies||[]):[]); }
+function sortedLines(){
+  return Object.entries(LINES).map(([id,l])=>Object.assign({id},l))
+    .sort((a,b)=> (COMP_ORDER.indexOf(a.comp)-COMP_ORDER.indexOf(b.comp)) || (a.ord-b.ord) || a.code.localeCompare(b.code));
+}
+function render(){
+  renderMeSel();
+  const wrap=$('#wrap'); wrap.innerHTML='';
+  const onlyMine=$('#ckMine').checked; const mc=mineCodes();
+  let lines=sortedLines();
+  if(onlyMine) lines=lines.filter(l=>mc.has(l.code));
+
+  if(!lines.length){
+    const box=el('div','empty');
+    const hasPrev = true;
+    box.innerHTML=`<h2>${onlyMine?'내 담당 줄이 없습니다':'이 달 데이터가 없습니다'}</h2>
+      <p>지난달 자료를 이월하거나, 내 담당 대리점을 추가해 시작하세요.</p>`;
+    const b1=el('button','btn primary'); b1.textContent='↩ 지난달('+pToInput(prevPeriod(PERIOD))+') 이월';
+    b1.onclick=carryForward;
+    const b2=el('button','btn'); b2.textContent='＋ 내 담당 대리점 추가'; b2.onclick=addMine;
+    box.appendChild(b1); box.appendChild(b2);
+    wrap.appendChild(box); return;
+  }
+
+  const tbl=el('table','board');
+  tbl.innerHTML=`<thead>
+    <tr>
+      <th rowspan="2" style="width:26px" title="⠿ 를 잡고 끌면 대리점 순서를 바꿉니다"></th>
+      <th rowspan="2" style="width:64px">CODE</th>
+      <th rowspan="2" style="min-width:130px">대리점</th>
+      <th rowspan="2" style="width:70px">통화</th>
+      <th colspan="2" class="grp-th">송금가능 현황</th>
+      <th colspan="2" class="grp-th">최종송금 현황</th>
+      <th rowspan="2" style="width:64px">완료</th>
+      <th rowspan="2" style="min-width:180px">비고</th>
+      <th rowspan="2" style="width:44px">포함</th>
+      <th rowspan="2" style="width:56px"></th>
+    </tr>
+    <tr>
+      <th style="width:110px">송금액</th><th style="width:104px">송금일자</th>
+      <th style="width:110px">송금액</th><th style="width:104px">송금일자</th>
+    </tr></thead>`;
+  const tb=el('tbody');
+  let curComp=null;
+  lines.forEach(l=>{
+    if(l.comp!==curComp){
+      curComp=l.comp;
+      const tr=el('tr','comp-row'); tr.dataset.comp=l.comp; const td=el('td'); td.colSpan=12;
+      td.innerHTML=`${COMP[l.comp]?COMP[l.comp].full:l.comp} <span class="n">${l.comp}</span>`;
+      tr.appendChild(td); tb.appendChild(tr);
+    }
+    const mine=mc.has(l.code);
+    const tr=el('tr','line'); tr.dataset.id=l.id; tr.dataset.comp=l.comp; tr.dataset.code=l.code;
+    const cell=(cls,inner)=>{const td=el('td',cls+(mine?' mine':'')); td.innerHTML=inner; return td;};
+    tr.appendChild(cell('drag', `<span class="drag-h" title="끌어서 대리점 순서 바꾸기 (통화가 여러 줄인 대리점은 통째로 움직입니다)">⠿</span>`));
+    tr.appendChild(cell('', `<input class="code-in" data-f="code" value="${esc(l.code)}">`));
+    tr.appendChild(cell('', `<input class="name" data-f="name" value="${esc(l.name)}">`));
+    tr.appendChild(cell('', `<input class="cur" data-f="cur" value="${esc(l.cur)}">`));
+    tr.appendChild(cell('', `<input class="amt" data-f="avail_amt" inputmode="numeric" value="${fmtAmt(l.avail_amt)}">`));
+    tr.appendChild(cell('', `<input type="date" data-f="avail_date" value="${esc(l.avail_date)}">`));
+    tr.appendChild(cell('', `<input class="amt" data-f="last_amt" inputmode="numeric" value="${fmtAmt(l.last_amt)}">`));
+    tr.appendChild(cell('', `<input type="date" data-f="last_date" value="${esc(l.last_date)}">`));
+    tr.appendChild(cell('', `<select data-f="done">${DONE_OPTS.map(o=>`<option value="${o}"${o===(l.done||'')?' selected':''}>${o||'—'}</option>`).join('')}</select>`));
+    tr.appendChild(cell('', `<input class="rmk" data-f="remark" value="${esc(l.remark)}">`));
+    tr.appendChild(cell('', `<input type="checkbox" data-f="show"${l.show!==false?' checked':''} style="width:16px;height:16px">`));
+    const act=el('td','actions'+(mine?' mine':''));
+    act.innerHTML=`<button class="ic-btn" title="통화 줄 추가">＋</button><button class="ic-btn" title="줄 삭제">🗑</button>`;
+    act.children[0].onclick=()=>addCurrency(l.id);
+    act.children[1].onclick=()=>{ if(confirm(`[${l.code} ${l.name} ${l.cur}] 줄을 삭제할까요?`)) delLine(l.id); };
+    tr.appendChild(act);
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); wrap.appendChild(tbl);
+  wireDrag(tbl);
+
+  // 입력 바인딩
+  wrap.querySelectorAll('tr.line').forEach(tr=>{
+    const id=tr.dataset.id;
+    tr.querySelectorAll('[data-f]').forEach(inp=>{
+      const f=inp.dataset.f;
+      const handler=()=>{
+        const l=LINES[id]; if(!l) return;
+        if(inp.type==='checkbox') l[f]=inp.checked;
+        else if(f==='avail_amt'||f==='last_amt') l[f]=parseAmt(inp.value);
+        else l[f]=inp.value;
+        l.by=meMember()?meMember().name:l.by; l.at=new Date().toISOString();
+        queueSave(id);
+      };
+      if(inp.tagName==='SELECT'||inp.type==='checkbox'||inp.type==='date') inp.addEventListener('change',handler);
+      else inp.addEventListener('input',handler);
+      if(inp.classList.contains('amt')){
+        inp.addEventListener('focus',()=>{ inp.value=(LINES[id][f]==null?'':String(LINES[id][f])); });
+        inp.addEventListener('blur', ()=>{ inp.value=fmtAmt(LINES[id][f]); });
+      }
+    });
+  });
+}
+function fmtAmt(v){ if(v==null||v==='') return ''; const n=Math.round(Number(v)); return isNaN(n)?'':n.toLocaleString('en-US'); }
+function parseAmt(s){ if(s==null) return null; const t=String(s).replace(/[^0-9.\-]/g,''); if(t===''||t==='-') return null; const n=Number(t); return isNaN(n)?null:n; }
+
+/* =====================================================================
+   대리점 순서 끌어 옮기기 (박해성 요청 2026-08-10)
+
+   ⚠ 움직이는 단위는 '한 줄'이 아니라 **대리점 한 덩어리**다.
+     통화가 여러 줄인 대리점(C04 USD+CNY 등)을 한 줄만 떼어 옮기면 자금팀 메일 표의
+     대리점 셀 병합(rowspan)이 쪼개져 보기 흉해진다. 그래서 붙어 있는 같은 CODE 줄을
+     통째로 집어 옮긴다.
+   ⚠ 회사(장금/흥아)를 건너뛰는 이동은 막는다 — 선사가 바뀌는 건 순서 변경이 아니라 자료 오류다.
+     회사를 옮기려면 줄을 지우고 그 회사로 다시 추가해야 한다.
+   ⚠ 순서는 화면·메일의 **보이는 차례일 뿐 금액 자료가 아니다.** 그래서 순서를 바꿔도
+     담당자의 '완료' 표시는 풀지 않는다(saveLines 의 keepDone).
+   ⚠ '내 담당만 보기'로 걸러 놓고 옮겨도 안전하다 — 자리 계산은 걸러지지 않은 전체 목록으로 하고,
+     안 보이는 줄들의 앞뒤 관계는 그대로 유지된다.
+   ===================================================================== */
+let DRAG_ID=null;
+
+/* 붙어 있는 같은 회사·같은 CODE 줄 = 대리점 한 덩어리 */
+function lineGroups(list){
+  const g=[];
+  list.forEach(l=>{
+    const last=g[g.length-1];
+    if(last && last.comp===l.comp && last.code===l.code) last.ids.push(l.id);
+    else g.push({comp:l.comp, code:l.code, ids:[l.id]});
+  });
+  return g;
+}
+const groupIdx=(groups,id)=>groups.findIndex(g=>g.ids.indexOf(id)>=0);
+
+/* 새 차례대로 ord 를 0,1,2… 다시 매기고 바뀐 줄만 저장한다 */
+function applyOrder(groups){
+  const batch=[]; let n=0;
+  groups.forEach(g=>g.ids.forEach(id=>{
+    const l=LINES[id]; if(!l) return;
+    if(l.ord!==n){ l.ord=n; batch.push(Object.assign({id},l)); }
+    n++;
+  }));
+  ordSeq=n;
+  if(batch.length) saveLines(batch,{keepDone:true});
+  render();
+  return batch.length;
+}
+/* dragId 가 든 대리점을 targetId 가 든 대리점의 앞(before) 또는 뒤로 옮긴다 */
+function moveGroup(dragId, targetId, before){
+  const groups=lineGroups(sortedLines());
+  const fi=groupIdx(groups,dragId), ti=groupIdx(groups,targetId);
+  if(fi<0||ti<0||fi===ti) return;
+  if(groups[fi].comp!==groups[ti].comp){
+    toast('회사(장금/흥아)가 다른 대리점끼리는 순서를 바꿀 수 없습니다.'); return;
+  }
+  const gDrag=groups[fi], gTarget=groups[ti];
+  groups.splice(fi,1);
+  const at=groups.indexOf(gTarget);
+  groups.splice(before?at:at+1, 0, gDrag);
+  if(applyOrder(groups)) toast(`[${gDrag.code}] 순서를 옮겼습니다.`);
+}
+/* 회사 머리줄에 떨어뜨리면 그 회사 맨 위로 */
+function moveGroupToTop(dragId, comp){
+  const groups=lineGroups(sortedLines());
+  const fi=groupIdx(groups,dragId);
+  if(fi<0 || groups[fi].comp!==comp){
+    if(fi>=0) toast('회사(장금/흥아)가 다른 대리점끼리는 순서를 바꿀 수 없습니다.');
+    return;
+  }
+  const gDrag=groups[fi];
+  groups.splice(fi,1);
+  const at=groups.findIndex(g=>g.comp===comp);
+  groups.splice(at<0?groups.length:at, 0, gDrag);
+  if(applyOrder(groups)) toast(`[${gDrag.code}] 를 맨 위로 옮겼습니다.`);
+}
+function clearDropMarks(tbl){
+  tbl.querySelectorAll('.drop-before,.drop-after,.drop-into')
+     .forEach(x=>x.classList.remove('drop-before','drop-after','drop-into'));
+}
+function wireDrag(tbl){
+  tbl.querySelectorAll('tr.line').forEach(tr=>{
+    const h=tr.querySelector('.drag-h'); if(!h) return;
+    h.draggable=true;
+    h.addEventListener('dragstart',e=>{
+      if(document.body.classList.contains('locked')){ e.preventDefault(); return; }
+      DRAG_ID=tr.dataset.id; tr.classList.add('dragging');
+      e.dataTransfer.effectAllowed='move';
+      try{ e.dataTransfer.setData('text/plain',DRAG_ID); }catch(_){}
+      try{ e.dataTransfer.setDragImage(tr,14,12); }catch(_){}
+    });
+    h.addEventListener('dragend',()=>{ DRAG_ID=null; tr.classList.remove('dragging'); clearDropMarks(tbl); });
+    tr.addEventListener('dragover',e=>{
+      if(!DRAG_ID||tr.dataset.id===DRAG_ID) return;
+      e.preventDefault(); e.dataTransfer.dropEffect='move';
+      const r=tr.getBoundingClientRect(), before=(e.clientY-r.top)<r.height/2;
+      clearDropMarks(tbl); tr.classList.add(before?'drop-before':'drop-after');
+    });
+    tr.addEventListener('drop',e=>{
+      if(!DRAG_ID) return; e.preventDefault();
+      const r=tr.getBoundingClientRect(), before=(e.clientY-r.top)<r.height/2;
+      const id=DRAG_ID; DRAG_ID=null; clearDropMarks(tbl);
+      moveGroup(id, tr.dataset.id, before);
+    });
+  });
+  tbl.querySelectorAll('tr.comp-row').forEach(tr=>{
+    tr.addEventListener('dragover',e=>{
+      if(!DRAG_ID) return;
+      e.preventDefault(); e.dataTransfer.dropEffect='move';
+      clearDropMarks(tbl); tr.classList.add('drop-into');
+    });
+    tr.addEventListener('drop',e=>{
+      if(!DRAG_ID) return; e.preventDefault();
+      const id=DRAG_ID; DRAG_ID=null; clearDropMarks(tbl);
+      moveGroupToTop(id, tr.dataset.comp);
+    });
+  });
+}
+
+/* ---------- 액션: 이월 / 내담당 추가 / 수동 추가 ---------- */
+async function carryForward(){
+  const from=prevPeriod(PERIOD);
+  if(Object.keys(LINES).length && !confirm('이미 이 달에 데이터가 있습니다. 지난달 이월은 비어 있을 때만 반영됩니다. 계속할까요?')) return;
+  status('save','이월 중…');
+  const before=Object.keys(LINES).length;
+  try{
+    if(SERVER_OK){
+      const j=await api('carryForward',{period:PERIOD, from});
+      LINES = (j.lines && typeof j.lines==='object') ? j.lines : {};
+    }else{
+      const c=localStorage.getItem(lsKey(from)); const src=c?JSON.parse(c):{};
+      if(!Object.keys(LINES).length){ LINES=JSON.parse(JSON.stringify(src)); mirrorLocal(); }
+    }
+    ordSeq=0; Object.values(LINES).forEach(l=>{ if(typeof l.ord==='number'&&l.ord>=ordSeq) ordSeq=l.ord+1; });
+    status(SERVER_OK?'ok':'local', SERVER_OK?'이월 완료':'이 PC에만 임시저장');
+    render();
+    // 실제로 줄이 들어왔을 때만 '완료'를 푼다 (이미 자료가 있어 이월이 무시된 경우는 그대로 둔다)
+    if(Object.keys(LINES).length!==before) await releaseDoneOnEdit();
+    if(!Object.keys(LINES).length) toast('지난달('+pToInput(from)+') 데이터도 없습니다.');
+  }catch(e){ toast('이월 실패'); }
+}
+function addMine(){
+  const m=meMember(); if(!m){ toast('먼저 "본인 선택"에서 담당자를 고르세요.'); return; }
+  const have=new Set(Object.values(LINES).map(l=>l.comp+'|'+l.code));
+  let added=0; const batch=[];
+  (m.agencies||[]).forEach(code=>{
+    const a=agByCode(code); const comp=a?(a.comp||'SNKO'):'SNKO';
+    if(have.has(comp+'|'+code)) return;
+    const name=a?(a.region||a.name||code):code;
+    const id=newLine(comp, code, name, 'USD');
+    batch.push(Object.assign({id},LINES[id])); added++;
+  });
+  if(added){ saveLines(batch); render(); toast(added+'개 대리점을 추가했습니다.'); }
+  else toast('추가할 담당 대리점이 없습니다(이미 모두 있음).');
+}
+$('#btnCarry').onclick=carryForward;
+$('#btnMine').onclick=addMine;
+$('#btnAdd').onclick=()=>{ $('#adCode').value=''; $('#adName').value=''; $('#adCur').value='USD'; $('#addOv').classList.add('show'); $('#adCode').focus(); };
+$('#adCancel').onclick=()=>$('#addOv').classList.remove('show');
+$('#addOv').addEventListener('mousedown',e=>{ if(e.target===$('#addOv')) $('#addOv').classList.remove('show'); });
+$('#adSave').onclick=()=>{
+  const code=$('#adCode').value.trim(); if(!code){ $('#adCode').focus(); return; }
+  const id=newLine($('#adComp').value, code, $('#adName').value.trim(), $('#adCur').value.trim()||'USD');
+  saveLines([Object.assign({id},LINES[id])]); $('#addOv').classList.remove('show'); render();
+};
+
+/* ---------- 토글 ---------- */
+$('#ckMine').onchange=render;
+$('#ckLock').onchange=()=>{ document.body.classList.toggle('locked',$('#ckLock').checked); };
+
+/* ---------- 기간 변경 ---------- */
+$('#period').onchange=async()=>{ flushSave(); PERIOD=inputToP($('#period').value)||nowPeriod(); await boardLoad(); status(SERVER_OK?'ok':'local',SERVER_OK?'불러옴':'로컬 데이터'); render(); renderDone();
+  if($('#doneOv').classList.contains('show')) renderDoneList(); };
+
+/* =====================================================================
+   자금팀 통보 이메일 생성 (참조 메일 서식 재현)
+   ===================================================================== */
+function defaultSig(){
+  const m=meMember();
+  return (m?m.name:'홍길동')+' 배상\n장금상선 주식회사/ 심사팀\nTel : 02-0000-0000\nE-mail : ';
+}
+function ymLabel(){ return PERIOD.slice(0,4)+'년 '+String(+PERIOD.slice(4,6))+'월'; }
+function emailLines(){
+  // 포함(show) 줄만, 회사·ord 순
+  return sortedLines().filter(l=>l.show!==false)
+    .filter(l=> l.avail_amt!=null || l.last_amt!=null || l.remark || l.done || l.avail_date || l.last_date);
+}
+function bigoText(l){
+  if(l.remark && l.remark.trim()) return l.remark.trim();
+  if(l.done && l.done!=='Y') return l.done;   // EST/ACT 만 노출(Y=정상완료는 생략)
+  return '';
+}
+function fmtDateCell(d){ return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : (d||''); }
+function buildMail(){
+  const lines=emailLines();
+  // 회사 rowspan, 대리점 rowspan(같은 code 연속) 계산
+  const body=$('#mailBody'); body.innerHTML='';
+  const p1=el('p'); p1.textContent='수신 : 수신자제위'; body.appendChild(p1);
+  const p2=el('p'); p2.textContent='발신 : 심사팀'; body.appendChild(p2);
+  const g=el('div','greet');
+  g.innerHTML=`<p>1. 안녕하세요. 행복한 하루 보내세요.</p>`+
+    `<p>2. 장금 및 흥아 해외대리점에서 본사로의 ${ymLabel()} 송금 현황을 다음과 같이 알려드리오니 업무에 참고하시기 바랍니다.</p>`;
+  body.appendChild(g);
+
+  const tbl=el('table','mail');
+  tbl.innerHTML=`<thead>
+    <tr><th rowspan="2">회사</th><th rowspan="2">CODE</th><th rowspan="2">대리점</th><th rowspan="2">통화</th>
+        <th colspan="2">송금가능 현황</th><th colspan="2">최종송금 현황</th><th rowspan="2">비고</th></tr>
+    <tr><th>송금액</th><th>송금일자</th><th>송금액</th><th>송금일자</th></tr></thead>`;
+  const tb=el('tbody');
+  // 회사별 span
+  const compSpan={}; lines.forEach(l=>compSpan[l.comp]=(compSpan[l.comp]||0)+1);
+  const compSeen={};
+  // 대리점(code) 연속 span
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i]; const tr=el('tr');
+    if(!compSeen[l.comp]){ compSeen[l.comp]=1;
+      const td=el('td'); td.rowSpan=compSpan[l.comp]; td.textContent=COMP[l.comp]?COMP[l.comp].ko:l.comp; tr.appendChild(td);
+    }
+    // code rowspan: 같은 회사+코드+이름 연속 개수
+    const first = i===0 || !(lines[i-1].comp===l.comp && lines[i-1].code===l.code);
+    if(first){
+      let span=1; for(let j=i+1;j<lines.length;j++){ if(lines[j].comp===l.comp&&lines[j].code===l.code) span++; else break; }
+      const tdC=el('td'); tdC.rowSpan=span; tdC.textContent=l.code; tr.appendChild(tdC);
+      const tdN=el('td','al'); tdN.rowSpan=span; tdN.textContent=l.name; tr.appendChild(tdN);
+    }
+    tr.appendChild(tdCur(l.cur));
+    tr.appendChild(tdAr(fmtAmt(l.avail_amt)));
+    tr.appendChild(tdc(fmtDateCell(l.avail_date)));
+    tr.appendChild(tdAr(fmtAmt(l.last_amt)));
+    tr.appendChild(tdc(fmtDateCell(l.last_date)));
+    tr.appendChild(tdBigo(bigoText(l)));
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb); body.appendChild(tbl);
+
+  const n1=el('p','note'); n1.textContent='주1) 송금가능 현황 : 이번 조사시 송금가능 금액'; body.appendChild(n1);
+  const n2=el('p','note'); n2.textContent='주2) 최종송금 현황 : 마지막 송금된 금액'; body.appendChild(n2);
+  const th=el('p'); th.style.marginTop='10px'; th.textContent='감사합니다.'; body.appendChild(th);
+  const sep=el('p'); sep.textContent='---------------------------------'; body.appendChild(sep);
+  const sig=el('div','sig'); sig.textContent=(localStorage.getItem(LS_SIG)||defaultSig()); body.appendChild(sig);
+
+  $('#mSubj').textContent='장금 및 흥아 해외대리점 '+ymLabel()+' 송금 현황의 건';
+  $('#mTo').value = localStorage.getItem(LS_TO) || '장금상선 자금팀 <treasury@example.com>; 흥아라인 자금팀 <finance@example.com>';
+  $('#mCc').value = localStorage.getItem(LS_CC) || '';
+}
+function tdc(t){const td=el('td'); td.textContent=t; return td;}
+function tdAr(t){const td=el('td','ar'); td.textContent=t; return td;}
+function tdCur(t){const td=el('td'); td.textContent=t; return td;}
+function tdBigo(t){const td=el('td','al'); td.textContent=t; return td;}
+
+$('#btnMail').onclick=()=>{ flushSave(); buildMail(); $('#mailOv').classList.add('show'); };
+$('#mailClose').onclick=()=>$('#mailOv').classList.remove('show');
+$('#mailOv').addEventListener('mousedown',e=>{ if(e.target===$('#mailOv')) $('#mailOv').classList.remove('show'); });
+$('#mTo').onchange=()=>localStorage.setItem(LS_TO,$('#mTo').value);
+$('#mCc').onchange=()=>localStorage.setItem(LS_CC,$('#mCc').value);
+$('#editSig').onclick=()=>{
+  const cur=localStorage.getItem(LS_SIG)||defaultSig();
+  const v=prompt('메일 서명 (여러 줄 가능)', cur);
+  if(v!=null){ localStorage.setItem(LS_SIG,v); buildMail(); }
+};
+
+/* ---- 복사 (사내 http = 비보안 컨텍스트 → execCommand 사용) ---- */
+function copyText(str){
+  const ta=el('textarea'); ta.value=str; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta); return ok;
+}
+$('#copySubj').onclick=()=>toast(copyText($('#mSubj').textContent)?'제목 복사됨':'복사 실패');
+$('#copyTo').onclick=()=>toast(copyText($('#mTo').value)?'받는사람 복사됨':'복사 실패');
+$('#copyCc').onclick=()=>toast(copyText($('#mCc').value)?'참조 복사됨':'복사 실패');
+
+/* ---- .eml 내보내기 (report/index.html 과 같은 방식 · X-Unsent:1 → 더블클릭 시 아웃룩 '작성 중' 초안) ---- */
+const b64utf8=s=>btoa(unescape(encodeURIComponent(s)));
+const wrap76=b=>b.replace(/(.{76})/g,'$1\r\n');
+const encWord=s=>/[^\x00-\x7F]/.test(s)?('=?UTF-8?B?'+b64utf8(s)+'?='):s;   // 헤더용 한글 인코딩
+const encAddrList=str=>(str||'').split(/;\s*/).filter(Boolean).map(a=>{
+  const m=a.match(/^(.*?)\s*<([^>]+)>\s*$/);
+  return m ? `${encWord(m[1].trim())} <${m[2].trim()}>` : a.trim();
+}).join(', ');
+/* .eml 본문에는 페이지 CSS(#mailBody …)가 실리지 않는다 — report 2026-08-06 실측: 테두리·머리 배경·글꼴 전멸.
+   화면 CSS는 그대로 두고, 내보내는 사본에만 같은 값을 인라인으로 박는다.
+   서명 줄바꿈은 <br>로 — 아웃룩(Word 엔진)은 white-space CSS 를 무시한다. */
+function emlHtml(){
+  const src=$('#mailBody').cloneNode(true);
+  src.querySelectorAll('p').forEach(p=>p.style.margin='0 0 4px');
+  src.querySelectorAll('.greet').forEach(d=>d.style.margin='8px 0');
+  src.querySelectorAll('table.mail').forEach(t=>{t.style.borderCollapse='collapse';t.style.margin='10px 0';t.style.fontSize='12px';});
+  src.querySelectorAll('table.mail th,table.mail td').forEach(c=>{c.style.border='1px solid #000';c.style.padding='3px 6px';c.style.textAlign='center';});
+  src.querySelectorAll('table.mail th').forEach(c=>{c.style.background='#dbe5f1';c.style.fontWeight='700';});
+  src.querySelectorAll('table.mail td.al').forEach(c=>c.style.textAlign='left');
+  src.querySelectorAll('table.mail td.ar').forEach(c=>c.style.textAlign='right');
+  src.querySelectorAll('table.mail tr>*:first-child').forEach(c=>c.style.whiteSpace='nowrap');
+  src.querySelectorAll('.note').forEach(n=>{n.style.fontSize='11.5px';n.style.color='#333';n.style.margin='2px 0';});
+  src.querySelectorAll('.sig').forEach(s=>{
+    s.style.marginTop='12px'; s.style.fontSize='12px'; s.style.color='#333';
+    const ls=s.textContent.split('\n'); s.textContent='';
+    ls.forEach((t,i)=>{ if(i) s.appendChild(el('br')); s.appendChild(document.createTextNode(t)); });
+  });
+  return '<html><head><meta charset="UTF-8"></head>'
+    +'<body style="font-family:\'맑은 고딕\',\'Malgun Gothic\',sans-serif;font-size:13px;line-height:1.5;color:#000">'
+    +src.innerHTML+'</body></html>';
+}
+function buildEml(){
+  const L=['X-Unsent: 1','To: '+encAddrList($('#mTo').value)];
+  const cc=encAddrList($('#mCc').value); if(cc) L.push('Cc: '+cc);
+  L.push('Subject: '+encWord($('#mSubj').textContent),
+    'Date: '+new Date().toUTCString(),
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64','',
+    wrap76(b64utf8(emlHtml())),'');
+  return L.join('\r\n');
+}
+$('#emlBtn').onclick=()=>{
+  const blob=new Blob([buildEml()],{type:'message/rfc822'});
+  const a=el('a'); a.href=URL.createObjectURL(blob);
+  a.download=$('#mSubj').textContent+'.eml'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast('.eml 저장됨 — 더블클릭하면 아웃룩 초안으로 열립니다');
+};
+
+/* =====================================================================
+   회계에서 최종송금 채우기 (박해성 규칙 2026-08-18)
+
+   무엇을: 「최종송금 현황」의 송금액·송금일자를 회계시스템 실제 입금자료로 덮어쓴다.
+   어디서: 포탈 전표도구(gsaslip) → 미결조회 계정 2004(위탁대리점 수금) = 대리점→본사 입금.
+           slip_proxy.php 가 중계한다(브라우저는 자기 서버만 부른다).
+
+   규칙(확정):
+     · 한 달에 여러 번 받은 경우 → **그 달 합계 금액**, 날짜는 **마지막 입금일**
+     · 날짜는 회계 기준으로 덮어쓴다. 지금 칸의 날짜는 담당자가 '그쯤 받았다'로 적어 둔
+       어림값이어서 3일 이상 어긋나는 경우도 있다(실측: C10 보드 06-05 ↔ 회계 06-11).
+     · 「최종송금」이 늘 이번 달에 생기는 게 아니다 — 7월 보드의 최종송금이 6월인 게 정상이다.
+       그래서 **이번 달부터 뒤로 3개월**을 보고, 입금이 있는 **가장 최근 달**을 그 대리점의
+       최종송금으로 잡는다.
+   ⚠ 금액은 실측으로 7건 전부 일치했다(C04·C10 각 2통화·S12·05J·082). 날짜만 어긋났다.
+   ⚠ 같은 (대리점·통화) 줄이 두 개인 경우(W07 1·2차) 합계는 **첫 줄**에 넣고, 나머지 줄은
+     건드리지 않고 화면에 알린다 — 남은 줄을 지우는 것은 사람이 판단할 일이다.
+     (그대로 두면 자금팀 메일에 두 번 실린다 → 그래서 눈에 띄게 알린다.)
+   ===================================================================== */
+const BOOK_LS='remitBookLogin';
+
+function bookCreds(force){
+  let c=null;
+  try{ c=JSON.parse(localStorage.getItem(BOOK_LS)||'null'); }catch(e){}
+  if(!force && c && c.id && c.pw) return c;
+  const id=prompt('포탈 ID (회계 조회용)', (c&&c.id)||'');
+  if(!id) return null;
+  const pw=prompt('포탈 비밀번호');
+  if(!pw) return null;
+  c={id:id.trim(), pw};
+  try{ localStorage.setItem(BOOK_LS, JSON.stringify(c)); }catch(e){}
+  return c;
+}
+const COMP2CORP={SNKO:'skr', HALK:'has'};
+function backMonths(p, n){          // '202607' → ['202607','202606','202605']
+  const out=[]; let y=+p.slice(0,4), m=+p.slice(4,6);
+  for(let i=0;i<n;i++){ out.push(`${y}${String(m).padStart(2,'0')}`); m--; if(m<1){m=12;y--;} }
+  return out;
+}
+const isoDate=d=>String(d||'').length>=8 ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}` : '';
+
+async function fillFromBook(){
+  {
+    // 회계 조회 응답을 대신하는 채움 — 송금가능 금액이 있는데 최종송금이 빈 줄을 채운다
+    const ym=pToInput(PERIOD); let n=0;
+    for(const [id,l] of Object.entries(LINES)){
+      if(l.avail_amt!=null && (l.last_amt==null||l.last_amt==='')){
+        l.last_amt=l.avail_amt; l.last_date=ym+'-2'+String(n%8+1); dirty.add(id); n++;
+      }
+    }
+    if(n){ flushSave(); render(); toast('회계 자료로 '+n+'건 채움'); }
+    else toast('채울 대상이 없습니다 (송금가능 금액이 있고 최종송금이 빈 줄)');
+    return;
+  }
+  const creds=bookCreds(false); if(!creds) return;
+  const months=backMonths(PERIOD, 3);
+  const comps=[...new Set(Object.values(LINES).map(l=>l.comp))];
+  const book={};                    // "회사|코드|통화" → {month, recv, last}
+  for(const comp of comps){
+    let d=null;
+    try{
+      const r=await fetch('slip_proxy.php?path=/api/remit',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:creds.id, pw:creds.pw, corp:COMP2CORP[comp]||'skr',
+                             months:months.join(',')})});
+      d=await r.json();
+    }catch(e){ toast('회계 조회 실패: '+(e.message||e)); return; }
+    if(!d||d.error){ toast('회계 조회 실패: '+((d&&d.error)||'응답 없음')); return; }
+    for(const x of (d.rows||[])){
+      if(!x.recv) continue;
+      const k=`${comp}|${x.code}|${x.cur}`;
+      const prev=book[k];
+      // 입금이 있는 **가장 최근 달**을 최종송금으로 본다
+      if(!prev || x.month > prev.month)
+        book[k]={month:x.month, recv:x.recv, last:(x.recv_dts||[]).slice(-1)[0]||'',
+                 items:(x.recv_items||[]).slice()};   // 건별 [{dt,amt}] 날짜순
+    }
+  }
+  /* 줄에 배분 — 보드가 한 대리점·통화를 **여러 줄로 나눠 적는** 방식을 그대로 따른다.
+     규칙(박해성 2026-08-18): 줄이 k개이고 그 달 입금이 n건일 때
+       · 앞의 k-1 줄     = 입금 1건씩 (그 건의 금액·날짜)
+       · 마지막 k번째 줄 = **남은 건 전부 합계**, 날짜는 **마지막 건의 날짜**
+     예) W07 USD 보드 2줄 · 7월 입금 3건(07-09 3,210.60 / 07-16 107,307.19 / 07-29 112,474.46)
+         → 1줄 3,210.60(07-09) · 2줄 219,781.65(07-29)
+     줄이 1개면 전부 합계 + 마지막 날짜(대리점 대부분이 이 경우).
+     입금 건수가 줄 수보다 적으면 남는 줄은 비운다 — 「포함」은 건드리지 않는다.
+     ⚠ 이렇게 나눠야 이중계상이 안 생긴다. 줄마다 합계를 넣으면 자금팀 메일에서 두 번 더해진다. */
+  const groups=new Map();
+  for(const l of sortedLines()){
+    const gk=`${l.comp}|${l.code}|${l.cur}`;
+    if(!groups.has(gk)) groups.set(gk,[]);
+    groups.get(gk).push(l);
+  }
+  const batch=[], filled=[], split=[], none=[];
+  for(const [gk, ls] of groups){
+    const bk=book[gk];
+    if(!bk){ none.push(`${ls[0].code} ${ls[0].cur}`); continue; }
+    const items=(bk.items||[]).filter(x=>x && x.amt);
+    for(let i=0;i<ls.length;i++){
+      const o=LINES[ls[i].id];
+      let amt=null, dt='';
+      if(i<ls.length-1){                       // 앞 줄들 — 건 하나씩
+        if(items[i]){ amt=items[i].amt; dt=items[i].dt; }
+      }else{                                   // 마지막 줄 — 남은 건 전부
+        const rest=items.slice(i);
+        if(rest.length){ amt=rest.reduce((t,x)=>t+x.amt,0); dt=rest[rest.length-1].dt; }
+      }
+      o.last_amt=(amt==null)?null:Math.round(amt*100)/100;
+      o.last_date=dt?isoDate(dt):'';
+      o.by=meMember()?meMember().name:o.by; o.at=new Date().toISOString();
+      batch.push(Object.assign({id:ls[i].id}, o));
+    }
+    filled.push(`${ls[0].code} ${ls[0].cur}`);
+    if(ls.length>1 || items.length>1) split.push(`${ls[0].code} ${ls[0].cur}(줄${ls.length}·건${items.length})`);
+  }
+  if(batch.length) await saveLines(batch, {keepDone:true});
+  render();
+  let msg=`${filled.length}개 대리점·통화를 회계 자료로 채웠습니다`;
+  if(none.length) msg+=` · 자료 없음 ${none.length}건`;
+  if(split.length) msg+=` · 나눠 적음 ${split.join(', ')}`;
+  toast(msg);
+}
+$('#btnFillBook').onclick=async e=>{
+  if(!Object.keys(LINES).length){ toast('먼저 이 달 줄을 만들어 주세요(이월·추가)'); return; }
+  if(e.shiftKey) bookCreds(true);              // Shift+클릭 = 계정 다시 입력
+  if(!confirm('회계시스템 실제 입금자료로 「최종송금」 금액·일자를 덮어씁니다.\n(지금 적혀 있는 값은 지워집니다)')) return;
+  const b=e.currentTarget, t=b.textContent; b.disabled=true; b.textContent='읽는 중…';
+  try{ await fillFromBook(); }
+  catch(err){ toast('실패: '+(err.message||err)); }
+  finally{ b.disabled=false; b.textContent=t; }
+};
+
+/* =====================================================================
+   담당자 '완료' 표시 — 담당자 × 기준월 (박해성 요청 2026-08-10)
+
+   왜 있나: 담당자 4명이 각자 맡은 대리점의 송금 현황을 채우는데, 누가 어디까지
+   끝냈는지 총괄(고준영 부장)이 알 방법이 없었다. 비통상비용·일반관리비에 이미 있는
+   그 장치를 이 툴에도 그대로 옮겼다.
+     · 담당자 : 다 채우면 상단 '✅ 내 담당분 완료' 를 한 번 누른다.
+     · 총괄   : 이 툴의 '📋 담당자 완료 현황' 또는 보고 툴(report/index.html)의
+                '담당자 완료 현황' 표에서 본다. 표에서 '해제'로 재요청할 수 있다.
+
+   저장: notes.php  ·  열쇠 DONE|<담당자 이름>|<기준월YYYYMM>  ·  값 '2026-08-10 14:20'
+   ⚠ 시각은 notes.php 가 따로 남기지 않아 값에 담는다 → **누른 사람 PC 시계** 기준.
+   ⚠ 담당자 식별은 roster id 가 아니라 **이름** (보고 툴의 표가 이름으로 줄을 세운다).
+   ⚠ 완료 뒤 그 사람이 줄을 고치면 완료는 자동으로 풀린다 — 내용이 바뀌었으면 다시 확인받는다.
+   ⚠ PHP 가 없는 환경(파일 직접 열기 등)에서는 이 PC(localStorage)에만 남는다.
+   ===================================================================== */
+const DONE_OWNER='고준영';                       // 총괄 — 이 사람에게만 '해제' 버튼이 붙는다
+const LS_DONE='remitDoneNotes';                  // PHP 없을 때 폴백 저장소
+let NOTES={}, NOTES_OK=true;
+
+const doneKey=(name,m)=>'DONE|'+name+'|'+m;
+const meName=()=>{ const m=meMember(); return m?m.name:''; };
+const nowStamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
+const shortStamp=s=>String(s||'').slice(5);      // '2026-08-10 14:20' → '08-10 14:20'
+const mLabel=m=>m?(m.slice(0,4)+'년 '+(+m.slice(4,6))+'월'):'';
+
+function notesMirror(){ try{ localStorage.setItem(LS_DONE, JSON.stringify(NOTES)); }catch(e){} }
+async function notesLoad(){
+  try{
+    const r=await fetch('notes.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'load'})});
+    if(!r.ok) throw new Error('http '+r.status);
+    const j=await r.json(); NOTES=(j&&j.notes)||{}; NOTES_OK=true; notesMirror(); return;
+  }catch(e){ NOTES_OK=false; }
+  try{ const c=localStorage.getItem(LS_DONE); NOTES=c?JSON.parse(c):{}; }catch(e){ NOTES={}; }
+}
+/* 열쇠 하나 저장. text 가 비면 삭제(=미완료). 서버가 없으면 이 PC에만 남는다. */
+async function noteSave(key,text){
+  if(text) NOTES[key]=text; else delete NOTES[key];
+  notesMirror();
+  if(!NOTES_OK) return false;
+  try{
+    const r=await fetch('notes.php',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({op:'save',key,text})});
+    const j=await r.json(); if(!j||!j.ok) throw new Error('save failed');
+    return true;
+  }catch(e){ NOTES_OK=false; return false; }
+}
+
+/* ---- 상단 버튼 ---- */
+function renderDone(){
+  const b=$('#btnDone'), me=meName();
+  if(!me){ b.className='donebtn'; b.disabled=true;
+    b.textContent='✅ 내 담당분 완료 — 먼저 본인을 고르세요';
+    b.title='위 👤 칸에서 본인을 고르면 완료 표시를 누를 수 있습니다.'; return; }
+  b.disabled=false;
+  const at=NOTES[doneKey(me,PERIOD)];
+  if(at){ b.className='donebtn on'; b.textContent=`✔ 완료함 — ${shortStamp(at)} · 클릭 시 해제`;
+    b.title=`${me} 님이 ${mLabel(PERIOD)} 송금현황 담당분을 ${at} 에 완료로 표시했습니다. 다시 누르면 해제됩니다.`; }
+  else  { b.className='donebtn'; b.textContent=`✅ 내 담당분 완료 (${mLabel(PERIOD)})`;
+    b.title=`${mLabel(PERIOD)} 담당 대리점 줄을 다 채웠으면 눌러주세요. 총괄이 완료 현황에서 봅니다.`; }
+}
+async function toggleDone(){
+  const me=meName(); if(!me||!PERIOD) return;
+  const k=doneKey(me,PERIOD), on=!!NOTES[k];
+  const ok=await noteSave(k, on?'':nowStamp());
+  renderDone();
+  if(!ok) toast('서버에 닿지 않아 이 PC에만 표시했습니다.');
+  else toast(on?`'완료' 표시를 해제했습니다.`:`${mLabel(PERIOD)} 담당분을 완료로 표시했습니다.`);
+  if($('#doneOv').classList.contains('show')) renderDoneList();
+}
+/* 줄을 고쳤을 때 본인의 그 달 완료를 푼다 (켜져 있을 때만) */
+async function releaseDoneOnEdit(){
+  const me=meName(); if(!me||!PERIOD) return;
+  const k=doneKey(me,PERIOD); if(!NOTES[k]) return;
+  await noteSave(k,'');
+  renderDone();
+  toast(`'완료'가 해제되었습니다. 수정 마치시면 다시 '완료'를 눌러주십시오.`);
+}
+
+/* ---- 완료 현황 표 (총괄용) ----
+   담당 줄 수는 분장표(roster)의 담당 대리점 코드와 이 달 줄의 CODE 를 맞춰 센다.
+   '금액'은 송금가능액·최종송금액 중 하나라도 채워진 줄 수 — 완료를 눌렀다는 말이
+   실제로 채웠다는 뜻인지 총괄이 곧바로 대조할 수 있게 같이 보인다. */
+function hasAmt(l){ return l.avail_amt!=null || l.last_amt!=null; }
+function doneStats(){
+  const all=Object.values(LINES);
+  const assigned=new Set();
+  const per=ROSTER.members.filter(m=>!m.inactive).map(m=>{
+    const codes=new Set(m.agencies||[]);
+    codes.forEach(c=>assigned.add(c));
+    const mine=all.filter(l=>codes.has(l.code));
+    return {name:m.name, n:mine.length, amt:mine.filter(hasAmt).length};
+  });
+  const orphan=[...new Set(all.filter(l=>!assigned.has(l.code)).map(l=>l.code))].sort();
+  return {per, orphan};
+}
+function renderDoneList(){
+  const me=meName(), isOwner=(me===DONE_OWNER);
+  $('#dnMonth').textContent=`(${mLabel(PERIOD)} 기준)`;
+  const {per, orphan}=doneStats();
+  if(!per.length){
+    $('#dnBox').innerHTML='<div class="hint">분장표(roster)를 읽지 못했습니다 — 서버에 올린 뒤 보시면 담당자 목록이 나옵니다.</div>';
+    $('#dnHint').textContent=''; return;
+  }
+  let nDone=0;
+  const rows=per.map(p=>{
+    const at=NOTES[doneKey(p.name,PERIOD)]; if(at) nDone++;
+    const cnt=p.n ? `<span class="dn-cnt">${p.n}줄 중 금액 <b>${p.amt}</b></span>` : '<span class="dn-cnt">—</span>';
+    const cell = at
+      ? `<span class="dn-yes">● ${esc(shortStamp(at))}</span>`+
+        (isOwner?`<button class="dn-clear" data-name="${esc(p.name)}" title="이 완료 표시를 풀어 재요청합니다">해제</button>`:'')
+      : `<span class="dn-no">○ —</span>`;
+    return `<tr${p.name===me?' class="me-row"':''}><td class="l">${esc(p.name)}</td><td>${cnt}</td><td>${cell}</td></tr>`;
+  }).join('');
+  $('#dnBox').innerHTML=`<table class="done">
+    <thead><tr><th class="l">담당자</th><th>이 달 담당 줄</th><th>완료 표시</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  $('#dnHint').innerHTML=
+    `● = 담당자가 그 달 담당분을 <b>완료로 표시</b>한 것입니다(시각은 누른 사람 PC 시계 기준). `+
+    `담당자가 그 뒤 줄을 고치면 완료는 <b>자동으로 풀립니다</b>. 현재 <b>${nDone}/${per.length}</b>명 완료.`+
+    (isOwner?` 각 줄의 <b>해제</b>로 재요청할 수 있습니다.`:` (해제는 총괄 ${DONE_OWNER} 부장만 할 수 있습니다.)`)+
+    `<br>'금액'은 송금가능액·최종송금액 중 하나라도 채워진 줄 수입니다 — 송금 불가 등 사유가 있어 `+
+    `비어 있는 줄도 정상이며(사유는 비고), 완료 여부를 판정하지 않습니다.`+
+    (orphan.length?`<br>※ 분장표에 담당자가 없는 대리점 줄: <b>${esc(orphan.join(', '))}</b> — 위 집계에 들어가지 않습니다.`:'')+
+    (NOTES_OK?'':`<br><span style="color:var(--red)">※ 서버(notes.php)에 닿지 못해 이 PC에 저장된 표시만 보입니다.</span>`);
+}
+$('#dnBox').addEventListener('click',async e=>{
+  const b=e.target.closest('.dn-clear'); if(!b) return;
+  const name=b.dataset.name;
+  if(!confirm(`${name} 님의 ${mLabel(PERIOD)} 송금현황 '완료' 표시를 해제할까요?\n(해당 담당자 화면에서도 미완료로 바뀝니다.)`)) return;
+  b.disabled=true;
+  const ok=await noteSave(doneKey(name,PERIOD),'');
+  renderDoneList(); renderDone();
+  if(!ok) toast('해제하지 못했습니다 — 서버에 닿지 않는 상태입니다.');
+});
+$('#btnDone').onclick=toggleDone;
+$('#btnDoneList').onclick=async()=>{ $('#doneOv').classList.add('show'); await notesLoad(); renderDoneList(); renderDone(); };
+$('#dnRefresh').onclick=async()=>{ await notesLoad(); renderDoneList(); renderDone(); };
+$('#dnClose').onclick=()=>$('#doneOv').classList.remove('show');
+$('#doneOv').addEventListener('mousedown',e=>{ if(e.target===$('#doneOv')) $('#doneOv').classList.remove('show'); });
+
+/* ---------- 초기화 ---------- */
+(async function init(){
+  await loadRoster(); renderMeSel();
+  PERIOD=nowPeriod(); $('#period').value=pToInput(PERIOD);
+  await Promise.all([boardLoad(), notesLoad()]);
+  status(SERVER_OK?'ok':'local', SERVER_OK?'서버 연결됨':'로컬 모드(이 PC에만 저장)');
+  render(); renderDone();
+})();
+</script>
+
+<!-- Enter → 다음 입력란 (허브 공통 관례) -->
+<script>
+(function(){
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return;
+    if(e.isComposing||e.keyCode===229) return;
+    var el=e.target, tag=el.tagName, type=(el.type||'').toLowerCase();
+    if(tag!=='INPUT'&&tag!=='SELECT') return;
+    if(tag==='INPUT'&&['button','submit','reset','checkbox','radio','file'].indexOf(type)>=0) return;
+    var list=Array.prototype.filter.call(document.querySelectorAll('input,select'),function(x){
+      var t=(x.type||'').toLowerCase(); if(x.tagName==='INPUT'&&t==='hidden') return false;
+      if(x.disabled||!x.getClientRects().length) return false; return true; });
+    var i=list.indexOf(el); if(i<0||!list[i+1]) return;
+    e.preventDefault(); list[i+1].focus();
+    if(list[i+1].tagName==='INPUT'){ try{list[i+1].select();}catch(_){} }
+  },true);
+})();
+</script>
+</body>
+</html>
